@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QUANT TERMINAL · CRYPTO DESK</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #000000;
+    --panel: #080808;
+    --panel-alt: #0d0d0d;
+    --line: #4a3100;
+    --line-dim: #241800;
+    --amber: #c47700;       /* 深琥珀，Bloomberg 风格 */
+    --amber-dim: #7d4c00;
+    --amber-bright: #de921a;
+    --text: #d6d6d6;
+    --muted: #8a8a8a;
+    --ok: #33ff66;
+    --bad: #ff4444;
+    --rise: #ff4d4d;   /* 中国习惯：涨 = 红 */
+    --fall: #22cc66;   /* 中国习惯：跌 = 绿 */
+    --cyan: #33ccff;
+    --mono: "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  [hidden] { display: none !important; }
+  body { font-family: var(--mono); font-size: 11px; line-height: 1.45; letter-spacing: .01em; }
+  ::selection { background: var(--amber); color: #000; }
+
+  /* ---- Top terminal chrome ---- */
+  .term-bar {
+    display: flex; align-items: stretch; justify-content: space-between;
+    background: #000; border-bottom: 2px solid var(--amber); min-height: 34px;
+  }
+  .term-brand { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  .logo {
+    background: var(--amber); color: #000; font-weight: 900; font-size: 15px;
+    width: 26px; height: 26px; display: grid; place-items: center; letter-spacing: -2px;
+  }
+  .brand-name { color: var(--amber); font-weight: 700; font-size: 14px; letter-spacing: .14em; }
+  .brand-sub { color: var(--muted); font-size: 10px; letter-spacing: .1em; }
+  .term-meta { display: flex; align-items: center; gap: 16px; padding: 0 12px; font-size: 10px; }
+  .term-meta b { color: var(--amber-bright); }
+  .lamp { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 5px; box-shadow: 0 0 6px var(--ok); }
+  .lamp.off { background: var(--bad); box-shadow: 0 0 6px var(--bad); }
+  .lamp.warn { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+
+  /* ---- Ticker tape ---- */
+  .tape-wrap { background: #0a0600; border-bottom: 1px solid var(--line); overflow: hidden; height: 22px; display: flex; align-items: center; }
+  .tape-label { background: var(--amber); color: #000; font-weight: 700; padding: 0 8px; height: 100%; display: flex; align-items: center; flex: none; letter-spacing: .08em; }
+  .tape-view { overflow: hidden; flex: 1; white-space: nowrap; }
+  .tape-track { display: inline-block; white-space: nowrap; animation: ticker 55s linear infinite; }
+  .tape-wrap:hover .tape-track { animation-play-state: paused; }
+  .tape-item { display: inline-block; margin-right: 26px; }
+  .tape-item .sym { color: var(--amber); font-weight: 700; }
+  .tape-item .px { color: var(--text); }
+  .up { color: var(--rise); }
+  .down { color: var(--fall); }
+  .amber { color: var(--amber); }
+  .cyan { color: var(--cyan); }
+  .muted { color: var(--muted); }
+  @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+  /* ---- Function keys ---- */
+  .fnbar { display: flex; align-items: stretch; background: #000; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .fn {
+    flex: none; padding: 6px 12px; border-right: 1px solid var(--line-dim); cursor: pointer;
+    color: var(--muted); text-decoration: none; font-size: 10px; letter-spacing: .06em;
+  }
+  .fn:hover, .fn.active { background: var(--amber); color: #000; font-weight: 700; }
+  .fn b { color: var(--amber); margin-right: 5px; }
+  .fn:hover b, .fn.active b { color: #000; }
+  .fn-right { margin-left: auto; padding: 6px 12px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+
+  /* ---- Layout grid ---- */
+  main {
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px;
+    padding: 6px; max-width: 1920px; margin: 0 auto;
+  }
+  .panel { grid-column: span 12; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+  .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; }
+  .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
+  .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; }
+  .span-9 { grid-column: span 9; }
+  .panel.flash { border-color: var(--amber-bright); box-shadow: 0 0 0 1px var(--amber); }
+  .panel-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--amber); color: #000; font-weight: 800; font-size: 11px;
+    letter-spacing: .1em; padding: 4px 8px; text-transform: uppercase;
+  }
+  .panel-hdr .code { font-weight: 600; font-size: 10px; letter-spacing: .04em; opacity: .8; }
+  .panel-body { padding: 8px 10px; }
+  .panel-body.tight { padding: 5px 8px; }
+
+  /* ---- Tables ---- */
+  table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line-dim); white-space: nowrap; }
+  th { color: var(--amber-dim); font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: .05em; border-bottom: 1px solid var(--line); }
+  tbody tr:hover { background: #141000; }
+  td.num, th.num { text-align: right; }
+  .scroll-y { max-height: 240px; overflow: auto; }
+
+  /* ---- Controls ---- */
+  button {
+    background: #1a1200; color: var(--amber); border: 1px solid var(--amber-dim);
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .05em;
+    padding: 4px 9px; cursor: pointer; text-transform: uppercase;
+  }
+  button:hover { background: var(--amber); color: #000; }
+  button.secondary { background: #0d0d0d; color: var(--muted); border-color: #3a3a3a; }
+  button.secondary:hover { background: #3a3a3a; color: #fff; }
+  button.danger { background: #2a0000; color: var(--bad); border-color: #8a2020; }
+  button.danger:hover { background: var(--bad); color: #000; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button.on { background: var(--amber); color: #000; }
+  input, select {
+    background: #000; border: 1px solid var(--line); color: var(--amber-bright);
+    font-family: var(--mono); font-size: 11px; padding: 3px 6px;
+  }
+  input:focus, select:focus { outline: 1px solid var(--amber); }
+  code { color: var(--amber-bright); font-family: var(--mono); }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+  .row:last-child { margin-bottom: 0; }
+  .pill {
+    display: inline-block; padding: 1px 6px; font-size: 10px; font-weight: 700;
+    border: 1px solid currentColor; letter-spacing: .03em;
+  }
+  .pill.ok { color: var(--ok); background: #001a08; }
+  .pill.bad { color: var(--bad); background: #210000; }
+  .pill.warn { color: var(--amber); background: #1a1000; }
+  .pill.info { color: var(--cyan); background: #00141c; }
+  .diff-pos { color: var(--rise); }
+  .diff-neg { color: var(--fall); }
+  .kv { display: inline-flex; gap: 4px; align-items: baseline; }
+  .kv span { color: var(--muted); }
+  .kv b { color: var(--text); font-weight: 600; }
+
+  /* ---- Chart panel ---- */
+  .chart-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 5px 8px; border-bottom: 1px solid var(--line-dim); background: #060400; }
+  .tf-group { display: flex; gap: 2px; }
+  .tf-group button { padding: 3px 7px; min-width: 34px; }
+  .ohlc-readout { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .ohlc-readout span { color: var(--muted); }
+  .ohlc-readout b { color: var(--text); }
+  .chart-wrap { position: relative; width: 100%; }
+  #ew-kline-canvas { display: block; width: 100%; height: 340px; cursor: crosshair; }
+  .chart-foot { display: flex; justify-content: space-between; gap: 10px; padding: 4px 8px; border-top: 1px solid var(--line-dim); color: var(--muted); font-size: 10px; flex-wrap: wrap; }
+  .chart-tooltip {
+    position: absolute; pointer-events: none; display: none; z-index: 5;
+    background: #000; border: 1px solid var(--amber); padding: 4px 7px;
+    font-size: 10px; color: var(--text); white-space: nowrap;
+  }
+
+  /* ---- Modals ---- */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #050505; border: 2px solid var(--amber); width: min(720px, 94vw);
+    max-height: 84vh; overflow: auto;
+  }
+  .modal h3 { margin: 0; background: var(--amber); color: #000; font-size: 12px; padding: 6px 10px; letter-spacing: .08em; text-transform: uppercase; }
+  .modal-content { padding: 12px; }
+
+  /* ---- Responsive ---- */
+  @media (max-width: 1200px) {
+    .span-9, .span-8, .span-7 { grid-column: span 12; }
+    .span-5, .span-4, .span-3 { grid-column: span 6; }
+  }
+  @media (max-width: 720px) {
+    .span-3, .span-4, .span-5, .span-6 { grid-column: span 12; }
+    .term-meta { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="term-bar">
+  <div class="term-brand">
+    <div class="logo">Q</div>
+    <div>
+      <div class="brand-name">QUANT TERMINAL</div>
+      <div class="brand-sub">CRYPTO DESK · AUTOMATED STRATEGY MONITOR</div>
+    </div>
+  </div>
+  <div class="term-meta">
+    <span><span class="lamp" id="lamp-api"></span>API <b id="clock-local">--:--:--</b></span>
+    <span>UTC <b id="clock-utc">--:--:--</b></span>
+    <span>EXCH <b id="meta-exchange">--</b></span>
+    <span>MODE <b id="meta-mode">--</b></span>
+    <span>SESSION <b>ACTIVE</b></span>
+  </div>
+</div>
+
+<div class="tape-wrap">
+  <div class="tape-label">TOP 10 MCAP</div>
+  <div class="tape-view"><div class="tape-track" id="tape-track">LOADING MARKET DATA…</div></div>
+</div>
+
+<div class="fnbar">
+  <a class="fn active" href="#panel-market"><b>F1</b>MARKET</a>
+  <a class="fn" href="#panel-auto"><b>F2</b>AUTO</a>
+  <a class="fn" href="#panel-risk"><b>F3</b>RISK</a>
+  <a class="fn" href="#panel-target" hidden><b>F4</b>POSITIONS</a>
+  <a class="fn" href="#panel-orders"><b>F5</b>ORDERS</a>
+  <a class="fn" href="#panel-allocation"><b>F6</b>ALLOC</a>
+  <a class="fn" href="#panel-params"><b>F7</b>PARAMS</a>
+  <a class="fn" href="#panel-audit"><b>F8</b>AUDIT</a>
+  <div class="fn-right">BOUNDARY: READ-ONLY + PREVIEW/CONFIRM · NO MANUAL POSITIONS</div>
+</div>
+
+<main>
+
+  <!-- F1: MARKET — Top10 equal-weight index K-line -->
+  <section class="panel span-9" id="panel-market">
+    <div class="panel-hdr"><span>CRT &nbsp; TOP10 市值 crypto 等权均价指数</span><span class="code">EQUAL-WEIGHT PRICE INDEX · BASE 100 <GO></span></div>
+    <div class="chart-toolbar">
+      <div class="tf-group" id="tf-group">
+        <button data-tf="15m">15M</button>
+        <button data-tf="1h" class="on">1H</button>
+        <button data-tf="4h">4H</button>
+        <button data-tf="1d">1D</button>
+        <button data-tf="1w">1W</button>
+        <button data-tf="1M">1M</button>
+      </div>
+      <div class="ohlc-readout" id="ew-readout">
+        <span>O <b>-</b></span><span>H <b>-</b></span><span>L <b>-</b></span><span>C <b>-</b></span>
+        <span>CHG <b>-</b></span>
+      </div>
+      <span id="ew-status" class="pill info">LOADING</span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="ew-kline-canvas"></canvas>
+      <div class="chart-tooltip" id="ew-tooltip"></div>
+    </div>
+    <div class="chart-foot">
+      <span id="ew-note">每币按窗口首根收盘价归一化为 100，再等权平均；指数点位非美元价格。</span>
+      <span id="ew-updated">UPDATE -</span>
+    </div>
+  </section>
+
+  <section class="panel span-3" id="panel-top10">
+    <div class="panel-hdr"><span>MKTCAP &nbsp; TOP 10 成分</span><span class="code">COINGECKO <GO></span></div>
+    <div class="panel-body tight scroll-y">
+      <table id="market-top10-table">
+        <thead><tr><th>#</th><th>SYM</th><th class="num">PRICE</th><th class="num">MCAP $B</th><th class="num">24H%</th><th class="num">WT%</th></tr></thead>
+        <tbody><tr><td colspan="6" class="muted">LOADING…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- F1: MARKET — 当前持仓曲线 (account_snapshots) -->
+  <section class="panel span-12" id="panel-holdings-curve">
+    <div class="panel-hdr"><span>HOLDCRV &nbsp; 当前持仓曲线（持仓名义市值 / 未实现盈亏）</span><span class="code">ACCOUNT SNAPSHOTS <GO></span></div>
+    <div class="panel-body tight">
+      <div id="holdings-readout" class="ohlc-readout" style="margin-bottom:4px;"></div>
+      <canvas id="equity-canvas" width="1200" height="170" style="display:block;width:100%;height:170px;"></canvas>
+      <div id="performance-note" class="chart-foot"></div>
+    </div>
+  </section>
+
+  <!-- F2: AUTO TRADER -->
+  <section class="panel span-8" id="panel-auto">
+    <div class="panel-hdr"><span>AUTO &nbsp; 全自动交易 (auto_trader)</span><span class="code">EXECUTION <GO></span></div>
+    <div class="panel-body">
+      <div id="auto-status" class="row"></div>
+      <div id="auto-account" class="row muted"></div>
+      <div class="row">
+        <button id="btn-auto-mode-auto">AUTO 自动</button>
+        <button class="secondary" id="btn-auto-mode-approval">APPROVAL 审批</button>
+        <button class="secondary" id="btn-auto-mode-paused">PAUSED 暂停</button>
+        <button class="danger" id="btn-auto-flatten">一键平仓（预览）</button>
+        <span id="auto-flatten-status" class="muted"></span>
+      </div>
+      <div id="auto-plan"></div>
+      <div class="row">
+        <button id="btn-auto-approve" disabled>批准计划（预览）</button>
+        <button class="secondary" id="btn-auto-reject" disabled>拒绝计划</button>
+        <span id="auto-msg" class="muted"></span>
+      </div>
+      <div class="row">
+        <label>看板显示的交易所：<input id="auto-exchange" style="width:100px" /></label>
+        <button class="secondary" id="btn-auto-exchange">切换</button>
+        <span class="muted">模拟盘请填 paper（持仓/净值来自对账服务写入的 account_snapshots）</span>
+      </div>
+      <table id="auto-cycles">
+        <thead><tr><th>时间</th><th>周期</th><th>模式</th><th>状态</th><th>订单数</th><th>错误</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- F3: RISK -->
+  <section class="panel span-4" id="panel-risk">
+    <div class="panel-hdr"><span>RISK &nbsp; 风控状态</span><span class="code">KILL SWITCH <GO></span></div>
+    <div class="panel-body">
+      <div id="risk-status" class="row"></div>
+      <div class="row muted" style="margin-top:10px;border-top:1px solid var(--line-dim);padding-top:8px;">
+        <span>风控阈值与拒单计数由后端实时计算；Kill Switch 与 auto_trader / reconciliation 共用同一标志位。</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel span-7" id="panel-target" hidden>
+    <div class="panel-hdr"><span>POS &nbsp; 持仓 vs 策略目标仓位</span><span class="code">REBALANCE <GO></span></div>
+    <div class="panel-body">
+      <div class="row">
+        <button id="btn-preview-rebalance">按策略调仓（预览）</button>
+        <span id="rebalance-msg" class="muted"></span>
+      </div>
+      <div class="scroll-y">
+        <table id="target-table">
+          <thead><tr><th>交易对</th><th class="num">当前数量</th><th class="num">目标数量</th><th class="num">差值</th><th>参考价来源</th><th>状态</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- F5: Orders (持仓面板按用户要求隐藏) -->
+  <section class="panel span-6" id="panel-positions" hidden>
+    <div class="panel-hdr"><span>HOLD &nbsp; 当前持仓</span><span class="code">POSITIONS <GO></span></div>
+    <div class="panel-body tight scroll-y">
+      <table id="positions-table">
+        <thead><tr><th>交易对</th><th>方向</th><th class="num">数量</th><th class="num">未实现盈亏</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel span-12" id="panel-orders">
+    <div class="panel-hdr"><span>ORD &nbsp; 最近订单</span><span class="code">ORDER BOOK <GO></span></div>
+    <div class="panel-body tight scroll-y">
+      <table id="orders-table">
+        <thead><tr><th>交易对</th><th>方向</th><th>状态</th><th class="num">数量</th><th>时间</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- F6: Allocation -->
+  <section class="panel" id="panel-allocation">
+    <div class="panel-hdr"><span>ALLOC &nbsp; 策略实例资金分配（预览-确认两步）</span><span class="code">CAPITAL <GO></span></div>
+    <div class="panel-body">
+      <div id="allocation-cap-note" class="muted row"></div>
+      <table id="allocation-table">
+        <thead><tr><th>实例ID</th><th>策略</th><th>交易所</th><th>交易对</th><th class="num">分配额度</th><th class="num">占账户上限%</th><th>启用</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="muted" style="margin:10px 0 6px;border-top:1px solid var(--line-dim);padding-top:8px;">新增 / 调整一个实例的分配（提交后先预览，不会直接生效）</div>
+      <div class="row">
+        <label>实例ID：<input id="alloc-instance-id" placeholder="例如 tw_v1_a" /></label>
+        <label>分配额度：<input id="alloc-notional" placeholder="例如 4000" /></label>
+      </div>
+      <div class="row">
+        <label>策略名（新增时必填）：<input id="alloc-strategy-name" placeholder="target_weight_v1" /></label>
+        <label>交易所（新增时必填）：<input id="alloc-exchange" placeholder="mock" /></label>
+      </div>
+      <div class="row">
+        <label>交易对（逗号分隔，新增时必填）：<input id="alloc-symbols" style="width:320px" placeholder="mock:BTC/USDT:SPOT,mock:ETH/USDT:SPOT" /></label>
+        <label><input type="checkbox" id="alloc-enabled" checked /> 启用</label>
+      </div>
+      <div class="row">
+        <button id="btn-preview-allocation">提交分配（预览）</button>
+        <span id="allocation-msg" class="muted"></span>
+      </div>
+      <div class="muted" style="margin-top:8px;">
+        产品边界：分配总和一旦超过账户可用资金上限，一律拒绝重新提交，不做静默裁剪；若上限数据不可用（account_snapshots 无快照），同样拒绝。详见 web_dashboard/README.md。
+      </div>
+    </div>
+  </section>
+
+  <!-- F7: Params -->
+  <section class="panel" id="panel-params">
+    <div class="panel-hdr"><span>PARAM &nbsp; 策略参数（来自参数 schema，仅参数值，不涉及代码）</span><span class="code">CONFIG <GO></span></div>
+    <div class="panel-body">
+      <table id="params-table">
+        <thead><tr><th>参数名</th><th>当前值</th><th>默认值</th><th>范围</th><th>说明</th><th>新值</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="row" style="margin-top:8px;">
+        <button id="btn-preview-params">提交参数修改（预览）</button>
+        <span id="params-msg" class="muted"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- F8: Audit -->
+  <section class="panel" id="panel-audit">
+    <div class="panel-hdr"><span>AUDIT &nbsp; 操作审计日志</span><span class="code">LOG <GO></span></div>
+    <div class="panel-body tight scroll-y">
+      <table id="audit-table">
+        <thead><tr><th>时间</th><th>操作</th><th>步骤</th><th>操作人</th><th>风控结果</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- ---- Modals ---- -->
+<div class="modal-backdrop" id="rebalance-modal">
+  <div class="modal">
+    <h3>二次确认：按策略调仓</h3>
+    <div class="modal-content">
+      <p class="muted">以下是将要提交的具体订单。确认后将通过风控检查，再实际提交。</p>
+      <table>
+        <thead><tr><th>交易所</th><th>交易对</th><th>方向</th><th class="num">数量</th><th class="num">参考价</th><th class="num">预估金额</th></tr></thead>
+        <tbody id="rebalance-modal-orders"></tbody>
+      </table>
+      <p id="rebalance-modal-risk" class="muted"></p>
+      <div class="row"><label>操作人标识：<input id="rebalance-actor" placeholder="your name / email" /></label></div>
+      <div class="row"><button id="rebalance-confirm-btn">确认提交</button><button class="secondary" id="rebalance-cancel-btn">取消</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="params-modal">
+  <div class="modal">
+    <h3>二次确认：修改策略参数</h3>
+    <div class="modal-content">
+      <table><thead><tr><th>参数</th><th>原值</th><th>新值</th></tr></thead><tbody id="params-modal-changes"></tbody></table>
+      <p id="params-modal-risk" class="muted"></p>
+      <div class="row"><label>操作人标识：<input id="params-actor" placeholder="your name / email" /></label></div>
+      <div class="row"><button id="params-confirm-btn">确认提交</button><button class="secondary" id="params-cancel-btn">取消</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="allocation-modal">
+  <div class="modal">
+    <h3>二次确认：策略实例资金分配</h3>
+    <div class="modal-content">
+      <p class="muted">以下是确认后将写入的分配状态（instance_id / 策略 / 交易所 / 交易对 / 分配额度 / 启用）。</p>
+      <table><thead><tr><th>字段</th><th>值</th></tr></thead><tbody id="allocation-modal-fields"></tbody></table>
+      <p id="allocation-modal-risk" class="muted"></p>
+      <div class="row"><label>操作人标识：<input id="allocation-actor" placeholder="your name / email" /></label></div>
+      <div class="row"><button id="allocation-confirm-btn">确认提交</button><button class="secondary" id="allocation-cancel-btn">取消</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="auto-modal">
+  <div class="modal">
+    <h3 id="auto-modal-title"></h3>
+    <div class="modal-content">
+      <div id="auto-modal-body"></div>
+      <div class="row"><button id="auto-confirm-btn">确认提交</button><button class="secondary" id="auto-cancel-btn">取消</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+services:
+  app:
+    build: .
+    image: crypto-quant-framework:dev
+    volumes:
+      # SQLite operational DB (orders/trades/account snapshots/config).
+      - ./data/sqlite:/app/data/sqlite
+      # Parquet market-data partitions (exchange/symbol/date).
+      - ./data/parquet:/app/data/parquet
+      # Live-mount source during development for fast iteration.
+      - ./core:/app/core
+      - ./exchange_interface:/app/exchange_interface
+      - ./storage:/app/storage
+      - ./risk:/app/risk
+      - ./strategy:/app/strategy
+      - ./execution:/app/execution
+      - ./adapters:/app/adapters
+      - ./tests:/app/tests
+      - ./web_dashboard:/app/web_dashboard
+    # Copy .env.example to .env and fill in only the exchange(s) you
+    # intend to use. `required: false` means this still works with no
+    # .env file at all (every variable then defaults to safe/testnet
+    # behavior) -- see .env.example for the full list and each exchange's
+    # double-confirmation mainnet switch.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: ["python", "-m", "pytest", "tests/", "-v"]
+
+  dashboard:
+    build: .
+    image: crypto-quant-framework:dev
+    volumes:
+      - ./data/sqlite:/app/data/sqlite
+      - ./data/parquet:/app/data/parquet
+      - ./web_dashboard:/app/web_dashboard
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PYTHONUNBUFFERED=1
+      # Random per-restart secret unless you set DASHBOARD_TOKEN_SECRET
+      # yourself -- doing so is required if you run more than one
+      # dashboard replica (see web_dashboard/README.md).
+    ports:
+      # Host 8787 -> container 8787. Change the host side if 8787 is taken;
+      # never expose this port on a non-localhost interface without adding
+      # your own auth/reverse-proxy layer in front of it (see
+      # web_dashboard/README.md "已知限制" -- there is no login system yet).
+      # Published on the host's loopback only. Inside the container uvicorn must
+      # bind 0.0.0.0 so Docker's port forwarding can reach it; that is safe only
+      # because the host side is restricted to 127.0.0.1 here. All API routes also
+      # require DASHBOARD_API_TOKEN (set it in .env) and fail closed without it.
+      - "127.0.0.1:8787:8787"
+    command: ["uvicorn", "web_dashboard.backend.main:app", "--host", "0.0.0.0", "--port", "8787"]
+
+  # 全自动交易 runner (execution/auto_trader.py). Defaults to the paper (模拟盘)
+  # exchange; it refuses any real exchange unless AUTO_TRADER_ALLOW_LIVE=true.
+  # Shares the dashboard's SQLite file (mode / kill switch / plan approval / params)
+  # and keeps the paper account in ./data/paper. Stop with `docker compose stop
+  # auto_trader` (SIGTERM -> finishes the current cycle, then exits).
+  auto_trader:
+    build: .
+    image: crypto-quant-framework:dev
+    volumes:
+      - ./data/sqlite:/app/data/sqlite
+      - ./data/paper:/app/data/paper
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PYTHONUNBUFFERED=1
+      - AUTO_DB_PATH=/app/data/sqlite/app.db
+      - PAPER_STATE_DIR=/app/data/paper
+    stop_grace_period: 60s
+    restart: unless-stopped
+    command: ["python", "-m", "execution.auto_trader"]
+
+  # Reconciliation against the same paper account + same DB (RECON_EXCHANGE=paper).
+  reconciliation:
+    build: .
+    image: crypto-quant-framework:dev
+    volumes:
+      - ./data/sqlite:/app/data/sqlite
+      - ./data/paper:/app/data/paper
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PYTHONUNBUFFERED=1
+      - RECON_EXCHANGE=paper
+      - RECON_DB_PATH=/app/data/sqlite/app.db
+      - PAPER_STATE_DIR=/app/data/paper
+    restart: unless-stopped
+    command: ["python", "-m", "execution.reconciliation_service"]
