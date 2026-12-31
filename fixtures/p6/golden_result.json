@@ -1,0 +1,258 @@
+{
+  "replay_hash": "c6370382d9acc7d3d5ec07cffec6d9b8",
+  "initial_cash": "10000",
+  "final_cash": "9803.859775000",
+  "final_equity": "10007.859775000",
+  "final_positions": [
+    {
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT"
+      },
+      "side": "LONG",
+      "quantity": "2.000",
+      "entry_price": "98.0250",
+      "realized_pnl": "-0.0210000",
+      "unrealized_pnl": "7.9500000",
+      "multiplier": "1"
+    }
+  ],
+  "fills": [
+    {
+      "fill_id": 1,
+      "kind": "trade",
+      "order_id": 1,
+      "pair_id": null,
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT"
+      },
+      "ts_ns": 1728003600000000000,
+      "side": "BUY",
+      "quantity": "1.000",
+      "price": "100.05",
+      "fee": "0.050025000",
+      "realized_pnl": "0",
+      "is_maker": false,
+      "submitted_at_ns": 1728003600000000000,
+      "arrived_at_ns": 1728003600000000000,
+      "reason": null
+    },
+    {
+      "fill_id": 2,
+      "kind": "funding",
+      "order_id": null,
+      "pair_id": null,
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT"
+      },
+      "ts_ns": 1728028800000000000,
+      "side": null,
+      "quantity": "1.000",
+      "price": "105",
+      "fee": "0",
+      "realized_pnl": "-0.0210000",
+      "is_maker": false,
+      "submitted_at_ns": null,
+      "arrived_at_ns": null,
+      "reason": null
+    },
+    {
+      "fill_id": 3,
+      "kind": "trade",
+      "order_id": 2,
+      "pair_id": null,
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT"
+      },
+      "ts_ns": 1728032400000000000,
+      "side": "BUY",
+      "quantity": "1.000",
+      "price": "96.00",
+      "fee": "0.019200000",
+      "realized_pnl": "0",
+      "is_maker": true,
+      "submitted_at_ns": 1728003600000000000,
+      "arrived_at_ns": 1728003600000000000,
+      "reason": null
+    }
+  ],
+  "orders": [
+    {
+      "order_id": 1,
+      "client_order_id": "mkt-1",
+      "pair_id": null,
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT"
+      },
+      "side": "BUY",
+      "order_type": "MARKET",
+      "time_in_force": "GTC",
+      "reduce_only": false,
+      "requested_quantity": "1",
+      "rounded_quantity": "1.000",
+      "limit_price": null,
+      "status": "FILLED",
+      "filled_quantity": "1.000",
+      "average_fill_price": "100.05",
+      "reject_reason": null,
+      "reject_detail": null,
+      "cancel_reason": null,
+      "submitted_at_ns": 1728003600000000000,
+      "arrived_at_ns": 1728003600000000000,
+      "completed_at_ns": 1728003600000000000,
+      "fill_count": 1
+    },
+    {
+      "order_id": 2,
+      "client_order_id": "rest-96",
+      "pair_id": null,
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT"
+      },
+      "side": "BUY",
+      "order_type": "LIMIT",
+      "time_in_force": "GTC",
+      "reduce_only": false,
+      "requested_quantity": "1",
+      "rounded_quantity": "1.000",
+      "limit_price": "96.00",
+      "status": "FILLED",
+      "filled_quantity": "1.000",
+      "average_fill_price": "96.00",
+      "reject_reason": null,
+      "reject_detail": null,
+      "cancel_reason": null,
+      "submitted_at_ns": 1728003600000000000,
+      "arrived_at_ns": 1728003600000000000,
+      "completed_at_ns": 1728032400000000000,
+      "fill_count": 1
+    },
+    {
+      "order_id": 3,
+      "client_order_id": "rest-110",
+      "pair_id": null,
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT"
+      },
+      "side": "SELL",
+      "order_type": "LIMIT",
+      "time_in_force": "GTC",
+      "reduce_only": false,
+      "requested_quantity": "1",
+      "rounded_quantity": "1.000",
+      "limit_price": "110.00",
+      "status": "CANCELED",
+      "filled_quantity": "0",
+      "average_fill_price": null,
+      "reject_reason": null,
+      "reject_detail": null,
+      "cancel_reason": "backtest_end",
+      "submitted_at_ns": 1728007200000000000,
+      "arrived_at_ns": 1728007200000000000,
+      "completed_at_ns": 1728039600000000000,
+      "fill_count": 0
+    }
+  ],
+  "equity_curve": [
+    {
+      "ts_ns": 1728003600000000000,
+      "equity": "9999.899975000",
+      "cash": "9899.899975000",
+      "unrealized_pnl": "-0.05000",
+      "margin_used": "0"
+    },
+    {
+      "ts_ns": 1728007200000000000,
+      "equity": "9999.899975000",
+      "cash": "9899.899975000",
+      "unrealized_pnl": "-0.05000",
+      "margin_used": "0"
+    },
+    {
+      "ts_ns": 1728032400000000000,
+      "equity": "10013.859775000",
+      "cash": "9803.859775000",
+      "unrealized_pnl": "13.9500000",
+      "margin_used": "0"
+    },
+    {
+      "ts_ns": 1728036000000000000,
+      "equity": "10011.859775000",
+      "cash": "9803.859775000",
+      "unrealized_pnl": "11.9500000",
+      "margin_used": "0"
+    },
+    {
+      "ts_ns": 1728039600000000000,
+      "equity": "10007.859775000",
+      "cash": "9803.859775000",
+      "unrealized_pnl": "7.9500000",
+      "margin_used": "0"
+    }
+  ],
+  "metrics": {
+    "total_return_pct": "0.0795987961869588600559977100",
+    "max_drawdown_pct": "0.0599169564464966756537191500",
+    "sharpe_ratio": "22.892221185829875",
+    "win_rate_pct": null,
+    "profit_factor": null,
+    "num_trades": 0,
+    "num_bars": 5,
+    "initial_cash": "10000",
+    "final_equity": "10007.859775000",
+    "net_pnl": "7.859775000",
+    "gross_profit": "0",
+    "gross_loss": "0",
+    "total_fees": "0.069225000",
+    "total_funding_pnl": "-0.0210000",
+    "peak_equity": "10013.859775000",
+    "max_drawdown_abs": "6.000000000",
+    "num_fills": 3,
+    "num_trade_fills": 2,
+    "num_funding_settlements": 1,
+    "num_liquidations": 0,
+    "num_orders": 3,
+    "num_rejected_orders": 0,
+    "num_canceled_orders": 1,
+    "total_traded_quantity": "2.000",
+    "total_traded_notional": "196.05000",
+    "order_status_counts": {
+      "CANCELED": 1,
+      "FILLED": 2
+    },
+    "fill_kind_counts": {
+      "funding": 1,
+      "trade": 2
+    }
+  },
+  "warnings": [],
+  "events_processed": 5,
+  "strategy_invocations": 5
+}

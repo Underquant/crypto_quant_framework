@@ -1,11 +1,11 @@
-# Rust Quant Engine (P1 + P2 + P3 + P4 + P5)
+# Rust Quant Engine (P1 + P2 + P3 + P4 + P5 + P6)
 
 Incremental Rust core for `crypto_quant_framework`. This workspace does **not**
 replace any Python module; it exposes a compiled extension `crypto_quant_core`
 through PyO3 so the Python research/control layer can share exact numeric and
 event-book primitives with future high-performance Rust pipelines.
 
-## Workspace layout (P1 + P2 + P3 + P4 + P5)
+## Workspace layout (P1 + P2 + P3 + P4 + P5 + P6)
 
 | Crate | Responsibility |
 | --- | --- |
@@ -22,8 +22,9 @@ event-book primitives with future high-performance Rust pipelines.
 | `quant-storage` (P4) | Parquet data foundation: raw `EventEnvelope` JSON layer + standardized tables (`orderbook_snapshots`, `orderbook_snapshot_levels`, `orderbook_deltas`, `orderbook_delta_levels`, `trades`, `funding`, `candles`, `open_interest`, `liquidations`, `instrument_metadata`, `connection_state`, `gaps`), hive partitions `venue/market_type/symbol/date/hour`, deterministic `event_id` dedup, schema evolution, Arrow reader and DuckDB query engine, Criterion bench |
 | `apps/storage-sink` (P4) | CLI consuming `shm`/`uds` IPC events and writing raw + standardized Parquet through `quant-storage`, JSON summary, ready-file/events/done-file stop rules, double-process e2e tests |
 | `quant-features` (P5) | Incremental order-flow feature engine: 14 microstructure/derivatives features (`ofi`, `multi_level_ofi`, `obi`, `depth_imbalance`, `microprice`, `spread`, `cvd`, `cvd_delta`, `trade_imbalance`, `realized_vol`, `slope`, `liquidity_withdrawal`, `cross_venue_lead_lag`, `funding_zscore`, `oi_delta`/`oi_delta_pct`) over 9 bar intervals `100ms`–`15m`; exact `Decimal` math, gap-safe book state, offline batch == online incremental, no look-ahead, PyO3 bindings, Criterion bench, CLI example |
+| `quant-backtest` (P6) | Deterministic event-driven backtest engine over `EventEnvelope`: canonical clock + per-venue clock offsets, global/venue/symbol latency and order TTL, L2 book-walking market orders and resting limit queue position / partial fills / candle-range & trade-print triggers, IOC/FOK/GTC, reduce-only, precision/min-notional, decision-level risk gates with auditable `OrderReport` rejections, maker/taker fees, fallback slippage, contract multiplier, UTC-aligned perpetual funding (rate history + cap), optional `Margin` ledger with initial-margin admission and forced liquidation, cross-venue two-leg latency/`pair_id`, PnL/risk metrics and a deterministic 128-bit FNV-1a replay hash; CLI example, Criterion bench, golden fixture |
 
-Later phases add `quant-backtest`, `quant-oms`, `quant-ems`, `quant-risk`,
+Later phases add `quant-oms`, `quant-ems`, `quant-risk`,
 `quant-metrics`, and further apps — see `docs/RUST_MIGRATION_PLAN.md`.
 
 ## Design invariants
@@ -139,6 +140,7 @@ cargo run --release --manifest-path rust/Cargo.toml -p ipc-bench -- \
 cargo bench --manifest-path rust/Cargo.toml -p quant-ipc --bench ipc_bench
 cargo bench --manifest-path rust/Cargo.toml -p quant-storage --bench storage_bench
 cargo bench --manifest-path rust/Cargo.toml -p quant-features --bench feature_bench
+cargo bench --manifest-path rust/Cargo.toml -p quant-backtest --bench backtest_bench
 ```
 
 ## P4 data foundation (`quant-storage` + `storage-sink` + gateway IPC)
@@ -235,6 +237,56 @@ uv run --no-sync maturin develop --manifest-path rust/crates/quant-py/Cargo.toml
 uv run --no-sync pytest tests/test_rust_features.py -q
 ```
 
+## P6 event-driven backtest (`quant-backtest`)
+
+Scope is **offline simulation and accounting only**: it replays versioned
+`EventEnvelope` streams (candle, trade, funding, L2 book, gap, liquidation, ...) and
+never connects to a venue, reads credentials, submits orders or touches real funds.
+It does **not** claim or measure strategy profitability. See `docs/p6/DESIGN.md` for
+the execution order, matching/funding/margin semantics, metrics, replay hash,
+Python baseline comparison and the §8 self-built-vs-NautilusTrader/HftBacktest
+comparison; `docs/p6/BENCH.md` for measurements; `docs/p6/TODO.md` for open items;
+`rust/crates/quant-backtest/README.md` for the crate API.
+
+- **Engine**: `BacktestEngine::new(config, contracts, Box<dyn Strategy>)`,
+  `with_default_strategy`, `process_event` / `process_envelope` (zero-copy) /
+  `process_events`, `run(self, events)`, `finish()`. Events must be non-decreasing
+  in canonical time (`OutOfOrderTimestamp` otherwise); every strategy error becomes
+  a warning, every order request ends with a terminal `OrderReport` (path
+  `examples/backtest.rs` + `Scenario` JSON / `events.jsonl` loading in `scenario.rs`).
+- **Execution**: market orders walk a usable L2 book or fall back to
+  `fallback_slippage_bps`; limit orders cross the book when marketable, otherwise
+  rest with a `queue_ahead` position consumed by candle-range touches, trade prints
+  and book snapshot/delta updates; supports partial fills, GTC/IOC/FOK, reduce-only,
+  TTL expiry, precision/min-notional, `trading_halted` / `daily_loss_limit` /
+  `max_orders_per_decision` / `max_order_notional` / `max_total_notional`.
+- **Costs/accounting**: maker/taker fees, contract multiplier, weighted-average
+  position ledger, UTC-aligned funding boundaries (`interval_hours`, rate history or
+  `assumed_funding_rate`, `funding_rate_cap`), Cash ledger matching the Python
+  `backtest.engine` baseline; optional Margin ledger (leverage admission,
+  mark-to-market equity, maintenance-margin liquidation with liquidation fee).
+- **Cross-venue**: per-venue latency + clock offsets and `pair_id` links for
+  two-legged scenarios with independent leg delays.
+- **Metrics & replay hash**: Python-compatible `total_return_pct`,
+  `max_drawdown_pct`, `sharpe_ratio`, `win_rate_pct`, `profit_factor`,
+  `num_trades`, `num_bars` plus exact PnL/fee/funding/activity attribution; 128-bit
+  FNV-1a `replay_hash` (domain `quant-backtest-v1`) is identical across chunked and
+  repeated replays.
+
+```bash
+# CLI example over the committed P6 golden fixture (5 events; hash checked)
+cargo run --release --manifest-path rust/Cargo.toml -p quant-backtest --example backtest -- \
+  --scenario fixtures/p6/scenario.json --events fixtures/p6/events.jsonl \
+  --output /tmp/p6_result.json --expect-hash c6370382d9acc7d3d5ec07cffec6d9b8
+
+# Rust tests (43) and Criterion bench (4 items)
+cargo test --manifest-path rust/Cargo.toml -p quant-backtest
+cargo bench --manifest-path rust/Cargo.toml -p quant-backtest --bench backtest_bench -- --warm-up-time 1 --measurement-time 2
+
+# Python baseline comparison (builds the debug example if needed)
+uv run --no-sync pytest tests/test_rust_backtest_interop.py -q
+```
+
 ## Build and test
 
 ```bash
@@ -248,6 +300,8 @@ cargo audit --file rust/Cargo.lock
 cargo bench --manifest-path rust/Cargo.toml -p quant-orderbook
 cargo bench --manifest-path rust/Cargo.toml -p quant-ipc --bench ipc_bench
 cargo bench --manifest-path rust/Cargo.toml -p quant-storage --bench storage_bench
+cargo bench --manifest-path rust/Cargo.toml -p quant-features --bench feature_bench
+cargo bench --manifest-path rust/Cargo.toml -p quant-backtest --bench backtest_bench
 
 # Python extension and cross-language parity
 uv sync --extra dev
@@ -303,5 +357,7 @@ data only** (no API keys, signing, or order endpoints; enforced by
 trading paths). P4 adds **local Parquet storage and local IPC sink only**
 (no network listeners, no credentials, no trading paths). P5 adds **offline
 in-memory feature computation only** (no network access, no persistence, no
-credentials, no trading paths). Real trading remains out of scope for all
-phases.
+credentials, no trading paths). P6 adds **offline event-driven simulation and
+accounting only** (no network access, no credentials, no order submission, no real
+funds; outputs are simulation statistics, not claims of strategy profitability).
+Real trading remains out of scope for all phases.

@@ -1,0 +1,291 @@
+{
+  "config": {
+    "initial_cash": "10000",
+    "quote_asset": "USDT",
+    "accounting": "cash",
+    "fee_schedule": {
+      "maker_fee_rate": "0.0002",
+      "taker_fee_rate": "0.0005"
+    },
+    "slippage": {
+      "fallback_slippage_bps": "5"
+    },
+    "latency_ms": 0,
+    "venue_latency_ms": {},
+    "symbol_latency_ms": {},
+    "venue_clock_offset_ns": {},
+    "order_ttl_ms": null,
+    "funding_enabled": true,
+    "assumed_funding_rate": "0.0001",
+    "risk_limits": {
+      "max_order_notional": "2000",
+      "max_total_notional_per_decision": "10000",
+      "daily_loss_limit": "1000",
+      "trading_halted": false,
+      "max_orders_per_decision": 20
+    },
+    "leverage": "1",
+    "min_delta_quantity": "0",
+    "allow_candle_range_fills": true,
+    "bars_per_year": "8760",
+    "risk_free_rate_per_bar": "0",
+    "sequence_policy": "BINANCE_USDM",
+    "symbol_sequence_policies": {}
+  },
+  "contracts": [
+    {
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT"
+      },
+      "precision": {
+        "price": {
+          "step": "0.01",
+          "min_value": null,
+          "max_value": null
+        },
+        "quantity": {
+          "step": "0.001",
+          "min_value": null,
+          "max_value": null
+        },
+        "min_notional": "50"
+      },
+      "is_active": true,
+      "perpetual": {
+        "contract_multiplier": "1",
+        "default_margin_mode": "CROSS",
+        "max_leverage": "20",
+        "funding": {
+          "interval_hours": 8,
+          "funding_rate_cap": "0.0005"
+        },
+        "maintenance_margin_rate": "0.005",
+        "liquidation_fee_rate": "0.001",
+        "maintenance_margin_source": "PLACEHOLDER"
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "scripted_orders",
+    "orders": {
+      "0": [
+        {
+          "symbol": {
+            "venue": "binance",
+            "base": "BTC",
+            "quote": "USDT",
+            "market_type": "LINEAR_PERPETUAL",
+            "native_symbol": "BTCUSDT"
+          },
+          "side": "BUY",
+          "order_type": "MARKET",
+          "quantity": "1",
+          "price": null,
+          "time_in_force": "GTC",
+          "reduce_only": false,
+          "pair_id": null,
+          "client_order_id": "mkt-1"
+        },
+        {
+          "symbol": {
+            "venue": "binance",
+            "base": "BTC",
+            "quote": "USDT",
+            "market_type": "LINEAR_PERPETUAL",
+            "native_symbol": "BTCUSDT"
+          },
+          "side": "BUY",
+          "order_type": "LIMIT",
+          "quantity": "1",
+          "price": "96",
+          "time_in_force": "GTC",
+          "reduce_only": false,
+          "pair_id": null,
+          "client_order_id": "rest-96"
+        }
+      ],
+      "1": [
+        {
+          "symbol": {
+            "venue": "binance",
+            "base": "BTC",
+            "quote": "USDT",
+            "market_type": "LINEAR_PERPETUAL",
+            "native_symbol": "BTCUSDT"
+          },
+          "side": "SELL",
+          "order_type": "LIMIT",
+          "quantity": "1",
+          "price": "110",
+          "time_in_force": "GTC",
+          "reduce_only": false,
+          "pair_id": null,
+          "client_order_id": "rest-110"
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "schema_version": 1,
+      "sequence": 1,
+      "timestamps": {
+        "exchange_ts_ns": 1728003600000000000,
+        "receive_ts_ns": 1728003600000000000,
+        "processing_ts_ns": 1728003600000000000,
+        "monotonic_ns": 0
+      },
+      "payload": {
+        "Candle": {
+          "symbol": {
+            "venue": "binance",
+            "base": "BTC",
+            "quote": "USDT",
+            "market_type": "LINEAR_PERPETUAL",
+            "native_symbol": "BTCUSDT"
+          },
+          "open_time": 1728000000000000000,
+          "close_time": 1728003600000000000,
+          "interval": "1h",
+          "open": "100",
+          "high": "101",
+          "low": "99",
+          "close": "100",
+          "volume": "1000",
+          "quote_volume": null,
+          "trade_count": null,
+          "is_closed": true
+        }
+      }
+    },
+    {
+      "schema_version": 1,
+      "sequence": 2,
+      "timestamps": {
+        "exchange_ts_ns": 1728007200000000000,
+        "receive_ts_ns": 1728007200000000000,
+        "processing_ts_ns": 1728007200000000000,
+        "monotonic_ns": 0
+      },
+      "payload": {
+        "FundingEvent": {
+          "symbol": {
+            "venue": "binance",
+            "base": "BTC",
+            "quote": "USDT",
+            "market_type": "LINEAR_PERPETUAL",
+            "native_symbol": "BTCUSDT"
+          },
+          "timestamp": {
+            "exchange_ts_ns": 1728007200000000000,
+            "receive_ts_ns": 1728007200000000000,
+            "processing_ts_ns": 1728007200000000000,
+            "monotonic_ns": 0
+          },
+          "funding_rate": "0.0002",
+          "is_settled": true,
+          "next_funding_time": null
+        }
+      }
+    },
+    {
+      "schema_version": 1,
+      "sequence": 3,
+      "timestamps": {
+        "exchange_ts_ns": 1728032400000000000,
+        "receive_ts_ns": 1728032400000000000,
+        "processing_ts_ns": 1728032400000000000,
+        "monotonic_ns": 0
+      },
+      "payload": {
+        "Candle": {
+          "symbol": {
+            "venue": "binance",
+            "base": "BTC",
+            "quote": "USDT",
+            "market_type": "LINEAR_PERPETUAL",
+            "native_symbol": "BTCUSDT"
+          },
+          "open_time": 1728028800000000000,
+          "close_time": 1728032400000000000,
+          "interval": "1h",
+          "open": "98",
+          "high": "106",
+          "low": "94",
+          "close": "105",
+          "volume": "5000",
+          "quote_volume": null,
+          "trade_count": null,
+          "is_closed": true
+        }
+      }
+    },
+    {
+      "schema_version": 1,
+      "sequence": 4,
+      "timestamps": {
+        "exchange_ts_ns": 1728036000000000000,
+        "receive_ts_ns": 1728036000000000000,
+        "processing_ts_ns": 1728036000000000000,
+        "monotonic_ns": 0
+      },
+      "payload": {
+        "TradeTick": {
+          "symbol": {
+            "venue": "binance",
+            "base": "BTC",
+            "quote": "USDT",
+            "market_type": "LINEAR_PERPETUAL",
+            "native_symbol": "BTCUSDT"
+          },
+          "timestamp": {
+            "exchange_ts_ns": 1728036000000000000,
+            "receive_ts_ns": 1728036000000000000,
+            "processing_ts_ns": 1728036000000000000,
+            "monotonic_ns": 0
+          },
+          "price": "104",
+          "quantity": "2",
+          "side": "SELL",
+          "trade_id": "trade-1"
+        }
+      }
+    },
+    {
+      "schema_version": 1,
+      "sequence": 5,
+      "timestamps": {
+        "exchange_ts_ns": 1728039600000000000,
+        "receive_ts_ns": 1728039600000000000,
+        "processing_ts_ns": 1728039600000000000,
+        "monotonic_ns": 0
+      },
+      "payload": {
+        "Candle": {
+          "symbol": {
+            "venue": "binance",
+            "base": "BTC",
+            "quote": "USDT",
+            "market_type": "LINEAR_PERPETUAL",
+            "native_symbol": "BTCUSDT"
+          },
+          "open_time": 1728036000000000000,
+          "close_time": 1728039600000000000,
+          "interval": "1h",
+          "open": "103",
+          "high": "104",
+          "low": "100",
+          "close": "102",
+          "volume": "3000",
+          "quote_volume": null,
+          "trade_count": null,
+          "is_closed": true
+        }
+      }
+    }
+  ]
+}
