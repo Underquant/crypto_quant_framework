@@ -2,7 +2,7 @@
 
 > 本文件是 Phase 0 交付的迁移规划，基于 `c282d335ad82968293d2a4a1c90088645ea9cf58` 的实测审计结果。
 > 方案原则：**渐进式替换、双语言兼容、禁止推倒重写、默认仅公开行情/历史回放/模拟交易**。
-> 当前状态：**P0 已完成；P1 已在 `feature/rust-quant-engine` 分支完成并通过全套质量门禁（实测记录见 §9）**。
+> 当前状态：**P0 已完成；P1、P2 已在 `feature/rust-quant-engine` 分支完成并通过全套质量门禁（实测记录见 §9）**。
 
 ## 1. 迁移目标与边界
 
@@ -83,7 +83,7 @@ Python 构建集成：使用 `maturin develop` 本地编译 Arm64 扩展，模�
 | --- | --- | --- | --- |
 | **P0 代码审计** | 三份审计文档 + 真实基线日志 | Git commit 记录；pytest 613 passed；mypy/ruff 基线如实披露 | **已完成** |
 | **P1 Rust 核心基础设施** | `rust/` workspace：`quant-core`/`quant-events`/`quant-orderbook`/`quant-py`；PyO3 映射 `core/` | `cargo fmt --check`、`cargo clippy -D warnings`、`cargo test`、`cargo audit`、`uv run pytest tests/ -v`、跨语言一致性测试通过 | **已完成**（见 §9） |
-| **P2 交易所行情网关** | Rust Tokio 网关；Binance REST snapshot + WS delta + U/u/pu 校验 + Gap 恢复；Hyperliquid L2 snapshot replacement + heartbeat + HIP-3 映射预研；有界队列、指数退避、断连失效事件 | 官方接口文档核查记录；录制 fixture 回放单测；重连/缺口/限速集成测试；仅公开行情 | 待开始 |
+| **P2 交易所行情网关** | Rust Tokio 网关；Binance REST snapshot + WS delta + U/u/pu 校验 + Gap 恢复；Hyperliquid L2 snapshot replacement + heartbeat + HIP-3 映射预研；有界队列、指数退避、断连失效事件 | 官方接口文档核查记录；录制 fixture 回放单测；重连/缺口/限速集成测试；仅公开行情 | 已完成（见 §9.2；需用户确认/后续事项见 `docs/p2/TODO.md`） |
 | **P3 共享内存 IPC** | Transport trait；进程内 SPSC ring；跨进程共享内存；UDS fallback；Gap Event 与信号抑制 | 双进程集成测试；Criterion 真实吞吐/P50/P95/P99/P99.9/内存/丢事件报告；macOS ARM64 验证 | 待开始 |
 | **P4 数据底座** | Arrow/Parquet 标准化落盘与 schema evolution；原始/标准化分离；DuckDB 查询；venue/market_type/symbol/date/hour 分区 | 完整性、去重、回放一致性与 DuckDB 查询测试；至少覆盖 snapshot/delta/trade/funding/OI/liq/metadata/connection_state | 待开始 |
 | **P5 订单流特征** | `quant-features` 增量 OFI/Multi-Level OFI/OBI/Microprice/CVD/Trade Imbalance/Spread/Depth Imbalance/Realized Vol/Slope/Liquidity Withdrawal/Cross-Venue Lead-Lag/Funding Z-score/OI Delta；100ms–15min 周期 | 离线批处理与在线增量结果一致；无 look-ahead 测试；PyO3 绑定 | 待开始 |
@@ -154,3 +154,33 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 2. `PyEventTimestamps` 构造即 `validate()`（fail-fast），拒绝非正时基；`TimestampNs` 保持 ms→ns 精确放大与 sub-ms 显式保护。
 3. 错误映射直接复用 `exchange_interface/errors.py` 的真实异常类与 `core.order.InvalidOrderTransitionError`（评审修复，确保 `except` 同一性）；`PyOrder` 15 字段按 Python 同序构造/getter；`PyInstrumentId` 与 Python `Symbol` 双向无损转换。
 4. `Decimal::is_sign_positive()` 对 `0` 返回 true 的坑已在价格/数量正数校验中通过 `Price::is_positive()`/`Quantity::is_positive()`（均排除零值）规避；PyO3 `from_json`、`L2OrderBook` apply 与 `EventEnvelope::validate` 都会执行领域 `validate()`。
+
+
+## 9.2 P2 实测完成记录（公开行情网关）
+
+- 分支：`feature/rust-quant-engine`（本地提交，未推送 `main`；推送/合并/远端 CI 等待确认项见 `docs/p2/TODO.md`）
+- 范围：仅公开行情（无 API Key、无请求签名、无私有/下单端点）；新增 `quant-gateway`、`quant-binance`、`quant-hyperliquid`、`apps/market-gateway` 四个 workspace 成员
+- 实测记录时间：2026-12-31；工具链 `rustc 1.101.0 (aarch64-apple-darwin)` / `cargo-audit 0.23.0`
+- 官方接口核查：`docs/p2/EXCHANGE_API_VERIFICATION.md`（Binance 2026-04-23 WS 路由迁移为 `/public` + `/market` 双连接；USD-M 权重；Hyperliquid `/info` 权重、订阅信封、心跳与限速；差异表与 R1–R16 未核实项）
+- 公开行情 fixture：`fixtures/p2/`（Binance 2922 条：`bookTicker` 2584 / `aggTrade` 184 / `depthUpdate` 139 / `markPriceUpdate` 15；深度快照 `lastUpdateId=12593338839746` 与 `pu` 链 129/129 对齐；Hyperliquid 103 条：`l2Book` 3 / `trades` 51 消息 196 笔 / `activeAssetCtx` 45 / `subscriptionResponse` 3 / `pong` 1），录制脚本 `scripts/record_p2_market_fixtures.py`
+
+| 门禁 | 实测结果 |
+| --- | --- |
+| `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` | 通过 |
+| `cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings` | 通过，0 错误 0 警告 |
+| `cargo test --manifest-path rust/Cargo.toml --workspace` | **165 passed, 0 failed, 0 ignored**（core 26、events 6、orderbook 10、gateway 16、binance 58、hyperliquid 42、market-gateway 7） |
+| `cargo audit --file rust/Cargo.lock` | 0 漏洞，1 条允许告警（`chrono` unmaintained，RUSTSEC-2026-0543，退出码 0） |
+| `cargo bench -p quant-binance` / `-p quant-hyperliquid` | `--no-run` 通过并实跑完成（示例值：`binance/parse_depth_update` ≈2.33 ms、`binance/apply_synced_delta` ≈846 µs、`hyperliquid/parse_l2book_ws` ≈47.7 µs、`hyperliquid/apply_snapshot_replacement` ≈1.61 µs；随机器波动，仅作基线） |
+| `cargo run -p market-gateway -- --venue binance-usdm --fixture-dir fixtures/p2/binance_usdm` | `events=330`（snapshot 1 + deltas 130 + trades 184 + funding 15），`gap_events=0`，`dropped=0` |
+| `cargo run -p market-gateway -- --venue hyperliquid --fixture-dir fixtures/p2/hyperliquid` | `events=245`（snapshot 4 + trades 196 + funding 45），`gap_events=0`，`dropped=0` |
+| 公开行情静态审计（`public_only_audit` 3 项） | 通过：4 个 crate/应用源码无凭证、签名、私有或下单端点；仅 `RUST_LOG` 读取环境变量 |
+
+关键实现决策与联调修复：
+
+1. Binance USD-M 使用 `/public`（depth/bookTicker）与 `/market`（aggTrade/markPrice@1s）双连接；旧无路由 URL 只推 Public 组已写入核查文档与 fixture README。
+2. 订单簿序列策略拆分：`SequencePolicy::BinanceUsdm` 以 `pu` 链为连续性键（真实数据 `U` 可跳过 `last+1`，仅首个快照后事件要求 `U <= last+1` 且允许 `U <= last` 重叠）；`BinanceSpot` 要求 `U == prev u + 1`；`HyperliquidSnapshotOnly` 全量替换并拒绝增量。Gap 事件采用 `expected=last u`、`received=违规 pu` 语义（`missing_count=|差值|`）。
+3. Binance 同步：先开流缓冲 → 中途 REST 快照 → 丢弃 `u <= lastUpdateId` → 首事件覆盖快照 → 后续 `pu` 链；缺口发 `GapEvent` 并使本地簿失效后重拉快照；重连总是重建 session 并重新拉快照。
+4. 共享层：有界队列（`try_publish` 满则计数丢弃、不阻塞读循环；`publish().await` 可选背压）、整数 SplitMix64 抖动指数退避、毫单位权重令牌桶（`X-MBX-USED-WEIGHT-1M` 对齐、429/418 惩罚、`Retry-After` 至少等待 1ms）、心跳/陈旧状态机、`max_message_bytes` 帧大小限制已接入两个适配器。
+5. CLI 保留各交易所默认限速配置（Binance 2400 weight/min、Hyperliquid 1200 weight/min），仅覆盖 `--queue-capacity`；`#![forbid(unsafe_code)]` 覆盖全部库 crate 与 `market-gateway` 应用。
+
+未闭环/需确认事项统一登记在 `docs/p2/TODO.md`（推送与合并、远端 CI、MSRV、长时在线 soak、real-network 冒烟、HIP-3、NautilusTrader 合规、多 symbol 串行快照与重连预算耗尽语义等）。

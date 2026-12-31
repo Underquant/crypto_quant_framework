@@ -1,0 +1,30 @@
+[package]
+name = "quant-gateway"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Shared public market-data gateway infrastructure: bounded queues, backoff, rate limits, heartbeat supervision"
+
+[dependencies]
+quant-core.workspace = true
+quant-events.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+# Optional test-support dependencies (mock WS/HTTP servers for adapter tests).
+futures-util = { workspace = true, optional = true }
+tokio-tungstenite = { workspace = true, optional = true }
+
+[features]
+default = []
+testkit = ["dep:futures-util", "dep:tokio-tungstenite"]
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

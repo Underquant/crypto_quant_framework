@@ -9,6 +9,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
 use tracing::{debug, warn};
 
 use quant_core::{EventTimestamps, InstrumentId, Price, QuantError, Quantity, Result, TimestampNs};
@@ -22,28 +23,86 @@ pub enum SequenceOutcome {
     Gap(GapEvent),
 }
 
-/// Validator for Binance-style `U`/`u`/`pu` update id chains.
+/// Exchange-specific sequence validation strategy.
+///
+/// The three policies differ in one crucial way: Binance USD-M Futures chains
+/// events with `pu == previous u`, Binance Spot requires strict contiguity
+/// (`U == previous u + 1`), and Hyperliquid `l2Book` messages are full
+/// replacements with no incremental delta chain at all.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum SequencePolicy {
+    /// Binance USD-M Futures: the first event after a snapshot must satisfy
+    /// `U <= lastUpdateId + 1 <= u`; every later event must chain `pu == last u`.
+    #[default]
+    BinanceUsdm,
+    /// Binance Spot: the first event after a snapshot must satisfy
+    /// `U <= lastUpdateId + 1 <= u`; every later event must be contiguous
+    /// (`U == previous u + 1`). `pu` is ignored even if a producer filled it.
+    BinanceSpot,
+    /// Hyperliquid L2 book: each message is a complete replacement snapshot.
+    /// Deltas are rejected with [`ApplyOutcome::RequiresSnapshot`].
+    HyperliquidSnapshotOnly,
+}
+
+/// Validator for exchange update-id chains (`U`/`u`/`pu` on Binance).
+///
+/// Ordering of checks (documented so the semantics never drift):
+/// 1. stale/duplicate: `u <= last`;
+/// 2. forward gap: `U > last + 1` -> `expected = last + 1`, `received = U`;
+/// 3. first event after a snapshot: overlap (`U <= last`) is allowed once
+///    (`U <= last + 1 <= u`) and the `pu` chain check is skipped because the
+///    preceding event lies before the snapshot baseline;
+/// 4. later events: USD-M requires `pu == last` (when `pu` is present) and
+///    Spot requires `U == last + 1`; an overlap after the first event is a
+///    discontinuity (`expected = last + 1`, `received = U`, `missing = 0`).
 #[derive(Clone, Debug, Default)]
 pub struct SequenceValidator {
+    policy: SequencePolicy,
     last_update_id: Option<u64>,
+    awaiting_first_delta: bool,
 }
 
 impl SequenceValidator {
     #[must_use]
     pub const fn new() -> Self {
         Self {
+            policy: SequencePolicy::BinanceUsdm,
             last_update_id: None,
+            awaiting_first_delta: false,
         }
+    }
+
+    /// Validator using an explicit exchange sequence policy.
+    #[must_use]
+    pub const fn with_policy(policy: SequencePolicy) -> Self {
+        Self {
+            policy,
+            last_update_id: None,
+            awaiting_first_delta: false,
+        }
+    }
+
+    #[must_use]
+    pub const fn policy(&self) -> SequencePolicy {
+        self.policy
     }
 
     /// Install a snapshot's sequence id as the new baseline.
     pub fn reset_from_snapshot(&mut self, sequence: Option<u64>) {
         self.last_update_id = sequence;
+        self.awaiting_first_delta = sequence.is_some();
     }
 
     #[must_use]
     pub const fn last_update_id(&self) -> Option<u64> {
         self.last_update_id
+    }
+
+    /// Whether the next accepted delta is the first one after a snapshot.
+    #[must_use]
+    pub const fn is_awaiting_first_delta(&self) -> bool {
+        self.awaiting_first_delta
     }
 
     /// Classify an incoming delta against the current baseline.
@@ -57,30 +116,95 @@ impl SequenceValidator {
             return Self::gap_event(symbol, 1, delta.first_update_id, detected_at);
         };
 
-        // Stale/duplicate events carry an update id already applied.
+        // 1. Stale/duplicate events carry an update id already applied.
         if delta.last_update_id <= last {
             return SequenceOutcome::DuplicateOrStale;
         }
 
-        // A first update id beyond last+1 means at least one delta was missed.
-        if delta.first_update_id > last.saturating_add(1) {
-            return Self::gap_event(symbol, last + 1, delta.first_update_id, detected_at);
-        }
-
-        // `pu` must chain to our last applied update id when present. Report
-        // the mismatched chain ids (last u vs received pu), never expected==received.
-        if delta.prev_update_id != 0 && delta.prev_update_id != last {
-            return SequenceOutcome::Gap(GapEvent {
-                symbol: symbol.clone(),
-                expected_sequence: last,
-                received_sequence: delta.prev_update_id,
-                missing_count: last.abs_diff(delta.prev_update_id),
-                detected_at,
-                action: GapAction::InvalidateBookAndSuspendSignals,
-            });
+        let first_after_snapshot = self.awaiting_first_delta;
+        let next_expected = last.saturating_add(1);
+        match self.policy {
+            SequencePolicy::HyperliquidSnapshotOnly => {
+                // Defensive: L2OrderBook never calls the validator for this policy.
+                return Self::gap_event(symbol, next_expected, delta.first_update_id, detected_at);
+            }
+            SequencePolicy::BinanceUsdm => {
+                if delta.prev_update_id != 0 {
+                    // USD-M carries `pu`: after the snapshot-seeding event, `U`
+                    // may legitimately skip ahead of `last + 1`, so continuity is
+                    // verified through `pu` only. The first event still has to
+                    // start within the snapshot window (`U <= last + 1`).
+                    if first_after_snapshot && delta.first_update_id > next_expected {
+                        return Self::gap_event(
+                            symbol,
+                            next_expected,
+                            delta.first_update_id,
+                            detected_at,
+                        );
+                    }
+                    if delta.first_update_id <= last && !first_after_snapshot {
+                        // Overlap after the first accepted event: the book already
+                        // incorporated everything up to `last`, so replaying older
+                        // levels could resurrect stale liquidity.
+                        return Self::overlap_gap(
+                            symbol,
+                            next_expected,
+                            delta.first_update_id,
+                            detected_at,
+                        );
+                    }
+                    // A first event that starts exactly at `last + 1` still has to
+                    // chain to `last`; only an overlapping first event (U <= last)
+                    // legitimately points `pu` before the snapshot baseline.
+                    let overlap_first = first_after_snapshot && delta.first_update_id <= last;
+                    if !overlap_first && delta.prev_update_id != last {
+                        return SequenceOutcome::Gap(GapEvent {
+                            symbol: symbol.clone(),
+                            expected_sequence: last,
+                            received_sequence: delta.prev_update_id,
+                            missing_count: last.abs_diff(delta.prev_update_id),
+                            detected_at,
+                            action: GapAction::InvalidateBookAndSuspendSignals,
+                        });
+                    }
+                } else {
+                    // Legacy producer without `pu`: fall back to contiguous `U`.
+                    if delta.first_update_id > next_expected
+                        || (!first_after_snapshot && delta.first_update_id != next_expected)
+                    {
+                        return if delta.first_update_id > next_expected {
+                            Self::gap_event(
+                                symbol,
+                                next_expected,
+                                delta.first_update_id,
+                                detected_at,
+                            )
+                        } else {
+                            Self::overlap_gap(
+                                symbol,
+                                next_expected,
+                                delta.first_update_id,
+                                detected_at,
+                            )
+                        };
+                    }
+                }
+            }
+            SequencePolicy::BinanceSpot => {
+                if delta.first_update_id > next_expected
+                    || (!first_after_snapshot && delta.first_update_id != next_expected)
+                {
+                    return if delta.first_update_id > next_expected {
+                        Self::gap_event(symbol, next_expected, delta.first_update_id, detected_at)
+                    } else {
+                        Self::overlap_gap(symbol, next_expected, delta.first_update_id, detected_at)
+                    };
+                }
+            }
         }
 
         self.last_update_id = Some(delta.last_update_id);
+        self.awaiting_first_delta = false;
         SequenceOutcome::Accept
     }
 
@@ -95,6 +219,22 @@ impl SequenceValidator {
             expected_sequence: expected,
             received_sequence: received,
             missing_count: received.saturating_sub(expected),
+            detected_at,
+            action: GapAction::InvalidateBookAndSuspendSignals,
+        })
+    }
+
+    fn overlap_gap(
+        symbol: &InstrumentId,
+        expected: u64,
+        received: u64,
+        detected_at: TimestampNs,
+    ) -> SequenceOutcome {
+        SequenceOutcome::Gap(GapEvent {
+            symbol: symbol.clone(),
+            expected_sequence: expected,
+            received_sequence: received,
+            missing_count: 0,
             detected_at,
             action: GapAction::InvalidateBookAndSuspendSignals,
         })
@@ -123,16 +263,30 @@ pub struct L2OrderBook {
 
 impl L2OrderBook {
     /// Create an empty book that requires a snapshot before deltas are accepted.
+    ///
+    /// Uses the default [`SequencePolicy::BinanceUsdm`] validator.
     #[must_use]
     pub fn new(symbol: InstrumentId) -> Self {
+        Self::with_policy(symbol, SequencePolicy::BinanceUsdm)
+    }
+
+    /// Create an empty book with an explicit exchange sequence policy.
+    #[must_use]
+    pub fn with_policy(symbol: InstrumentId, policy: SequencePolicy) -> Self {
         Self {
             symbol,
             bids: BTreeMap::new(),
             asks: BTreeMap::new(),
-            validator: SequenceValidator::new(),
+            validator: SequenceValidator::with_policy(policy),
             invalidated: true,
             last_gap: None,
         }
+    }
+
+    /// Sequence policy currently enforced by this book.
+    #[must_use]
+    pub const fn policy(&self) -> SequencePolicy {
+        self.validator.policy()
     }
 
     #[must_use]
@@ -156,12 +310,14 @@ impl L2OrderBook {
     }
 
     /// Whether the book may be used to derive strategy signals.
+    ///
+    /// Snapshot-only venues (Hyperliquid) carry no update id, so usability
+    /// requires only a non-invalidated, two-sided book for that policy.
     #[must_use]
     pub fn is_usable(&self) -> bool {
-        !self.invalidated
-            && self.validator.last_update_id().is_some()
-            && !self.bids.is_empty()
-            && !self.asks.is_empty()
+        let has_sequence = self.validator.last_update_id().is_some()
+            || self.validator.policy() == SequencePolicy::HyperliquidSnapshotOnly;
+        !self.invalidated && has_sequence && !self.bids.is_empty() && !self.asks.is_empty()
     }
 
     /// Replace the entire book from a REST/WS full snapshot.
@@ -177,7 +333,8 @@ impl L2OrderBook {
             self.asks.insert(level.price, level.quantity);
         }
         self.validator.reset_from_snapshot(snapshot.sequence);
-        self.invalidated = snapshot.sequence.is_none();
+        self.invalidated = snapshot.sequence.is_none()
+            && self.validator.policy() != SequencePolicy::HyperliquidSnapshotOnly;
         self.last_gap = None;
         debug!(
             symbol = %self.symbol.canonical(),
@@ -193,6 +350,11 @@ impl L2OrderBook {
     pub fn apply_delta(&mut self, delta: &OrderBookDelta) -> Result<ApplyOutcome> {
         self.ensure_symbol(&delta.symbol)?;
         delta.validate()?;
+
+        // Snapshot-only venues must never apply incremental updates.
+        if self.validator.policy() == SequencePolicy::HyperliquidSnapshotOnly {
+            return Ok(ApplyOutcome::RequiresSnapshot);
+        }
 
         if self.invalidated {
             return Ok(ApplyOutcome::RequiresSnapshot);
@@ -500,6 +662,174 @@ mod tests {
             book.apply_delta(&delta(1, "60000.30", "1")).unwrap(),
             ApplyOutcome::DuplicateOrStale
         );
+    }
+
+    fn spot_delta(u: u64, price: &str, qty: &str) -> OrderBookDelta {
+        OrderBookDelta::new(
+            instrument(),
+            stamps(),
+            vec![level(price, qty)],
+            vec![],
+            u,
+            u,
+            0,
+        )
+        .expect("valid")
+    }
+
+    #[test]
+    fn binance_spot_policy_requires_contiguous_u() {
+        let mut book = L2OrderBook::with_policy(instrument(), SequencePolicy::BinanceSpot);
+        book.apply_snapshot(&snapshot(100)).expect("snapshot");
+        // First event may overlap the snapshot baseline (U <= last+1 <= u).
+        let overlapping = OrderBookDelta::new(
+            instrument(),
+            stamps(),
+            vec![level("60000.20", "1")],
+            vec![],
+            95,
+            101,
+            0,
+        )
+        .expect("valid");
+        assert_eq!(
+            book.apply_delta(&overlapping).unwrap(),
+            ApplyOutcome::Applied
+        );
+        assert_eq!(book.last_update_id(), Some(101));
+
+        // Next spot event must start exactly at 102.
+        assert_eq!(
+            book.apply_delta(&spot_delta(103, "60000.30", "1")).unwrap(),
+            ApplyOutcome::Gap(GapEvent {
+                symbol: instrument(),
+                expected_sequence: 102,
+                received_sequence: 103,
+                missing_count: 1,
+                detected_at: book.last_gap().expect("gap").detected_at,
+                action: GapAction::InvalidateBookAndSuspendSignals,
+            })
+        );
+        assert!(book.is_invalidated());
+    }
+
+    #[test]
+    fn binance_usdm_first_event_may_overlap_snapshot_but_not_later_events() {
+        let mut book = L2OrderBook::new(instrument());
+        book.apply_snapshot(&snapshot(100)).expect("snapshot");
+        // First event after snapshot: pu points before the baseline (e.g. 94) and
+        // U overlaps the snapshot window; official rule allows this once.
+        let first = OrderBookDelta::new(
+            instrument(),
+            stamps(),
+            vec![level("60000.20", "1")],
+            vec![],
+            95,
+            105,
+            94,
+        )
+        .expect("valid");
+        assert_eq!(book.apply_delta(&first).unwrap(), ApplyOutcome::Applied);
+        assert_eq!(book.last_update_id(), Some(105));
+
+        // A later overlapping event must not replay old levels.
+        let overlap = OrderBookDelta::new(
+            instrument(),
+            stamps(),
+            vec![level("59000.00", "9")],
+            vec![],
+            100,
+            106,
+            105,
+        )
+        .expect("valid");
+        match book.apply_delta(&overlap).unwrap() {
+            ApplyOutcome::Gap(gap) => {
+                assert_eq!(gap.expected_sequence, 106);
+                assert_eq!(gap.received_sequence, 100);
+                assert_eq!(gap.missing_count, 0);
+            }
+            other => panic!("expected gap for overlap, got {other:?}"),
+        }
+        assert!(book.is_invalidated());
+    }
+
+    #[test]
+    fn binance_usdm_pu_chain_governs_continuity_when_update_ids_skip() {
+        let mut book = L2OrderBook::new(instrument());
+        book.apply_snapshot(&snapshot(100)).expect("snapshot");
+        let first = OrderBookDelta::new(
+            instrument(),
+            stamps(),
+            vec![level("60000.20", "1")],
+            vec![],
+            95,
+            105,
+            94,
+        )
+        .expect("valid");
+        assert_eq!(book.apply_delta(&first).unwrap(), ApplyOutcome::Applied);
+
+        // Real USD-M fixtures show U jumping past `last + 1` while `pu` still
+        // equals the previous event's `u`; continuity is governed by `pu`.
+        let next = OrderBookDelta::new(
+            instrument(),
+            stamps(),
+            vec![level("60000.30", "2")],
+            vec![],
+            150,
+            180,
+            105,
+        )
+        .expect("valid");
+        assert_eq!(book.apply_delta(&next).unwrap(), ApplyOutcome::Applied);
+        assert_eq!(book.last_update_id(), Some(180));
+
+        // A broken `pu` chain is still a gap even when U is far ahead.
+        let broken = OrderBookDelta::new(instrument(), stamps(), vec![], vec![], 200, 220, 190)
+            .expect("valid");
+        match book.apply_delta(&broken).unwrap() {
+            ApplyOutcome::Gap(gap) => {
+                assert_eq!(gap.expected_sequence, 180);
+                assert_eq!(gap.received_sequence, 190);
+            }
+            other => panic!("expected gap for broken pu chain, got {other:?}"),
+        }
+        assert!(book.is_invalidated());
+    }
+
+    #[test]
+    fn hyperliquid_snapshot_only_replaces_book_and_rejects_deltas() {
+        let mut book =
+            L2OrderBook::with_policy(instrument(), SequencePolicy::HyperliquidSnapshotOnly);
+        let snapshot_only = |bids: Vec<OrderBookLevel>, asks: Vec<OrderBookLevel>| {
+            OrderBookSnapshot::new(instrument(), stamps(), bids, asks, None).expect("snapshot")
+        };
+        book.apply_snapshot(&snapshot_only(
+            vec![level("60000.00", "1")],
+            vec![level("60001.00", "1")],
+        ))
+        .expect("snapshot");
+        assert!(
+            book.is_usable(),
+            "snapshot-only book is usable without sequence"
+        );
+        assert_eq!(book.best_bid().unwrap().0.to_string(), "60000.00");
+
+        // Replacement snapshot drops levels absent from the new payload.
+        book.apply_snapshot(&snapshot_only(
+            vec![level("61000.00", "2")],
+            vec![level("61001.00", "2")],
+        ))
+        .expect("replacement");
+        assert_eq!(book.best_bid().unwrap().0.to_string(), "61000.00");
+        assert_eq!(book.best_ask().unwrap().0.to_string(), "61001.00");
+
+        assert_eq!(
+            book.apply_delta(&delta(1, "60000.00", "1")).unwrap(),
+            ApplyOutcome::RequiresSnapshot
+        );
+        assert!(book.is_usable());
     }
 
     #[test]

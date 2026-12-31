@@ -1,0 +1,127 @@
+{
+  "fixture": "p2-public-market-data",
+  "exchange": "hyperliquid",
+  "access": "public market data only; no API key, no private key, no signed requests",
+  "recorded_at_utc": "2026-12-31T13:22:57.744235Z",
+  "recorded_date_utc": "2026-12-31",
+  "script": "scripts/record_p2_market_fixtures.py",
+  "command": "uv run python scripts/record_p2_market_fixtures.py",
+  "rest_timeout_seconds": 20.0,
+  "rest_retries": 3,
+  "ws_open_timeout_seconds": 20.0,
+  "ws_min_record_seconds": 15.0,
+  "ws_max_record_seconds": 45.0,
+  "error": null,
+  "errors": [],
+  "rest": {
+    "meta": {
+      "url": "https://api.hyperliquid.xyz/info",
+      "method": "POST",
+      "request_body": {
+        "type": "meta"
+      },
+      "status": 200,
+      "attempts": 1,
+      "latency_seconds": 0.707,
+      "response_bytes": 17725,
+      "error": null,
+      "universe_count": 235,
+      "top_level_keys": [
+        "collateralToken",
+        "marginTables",
+        "universe"
+      ]
+    },
+    "meta_and_asset_ctxs": {
+      "url": "https://api.hyperliquid.xyz/info",
+      "method": "POST",
+      "request_body": {
+        "type": "metaAndAssetCtxs"
+      },
+      "status": 200,
+      "attempts": 1,
+      "latency_seconds": 0.237,
+      "response_bytes": 72260,
+      "error": null,
+      "trimmed": false,
+      "criterion": "full raw response kept verbatim (no trimming applied by default)",
+      "universe_count": 235,
+      "ctxs_count": 235,
+      "ctxs_index_alignment": "ctxs[i] corresponds to universe[i]; positions for BTC/ETH: BTC=0, ETH=1",
+      "btc_eth_ctx_indices": [
+        0,
+        1
+      ]
+    },
+    "l2book_BTC": {
+      "url": "https://api.hyperliquid.xyz/info",
+      "method": "POST",
+      "request_body": {
+        "type": "l2Book",
+        "coin": "BTC"
+      },
+      "status": 200,
+      "attempts": 1,
+      "latency_seconds": 0.185,
+      "response_bytes": 1577,
+      "error": null,
+      "coin": "BTC",
+      "time": 1798723380156,
+      "bids_count": 20,
+      "asks_count": 20
+    }
+  },
+  "websocket": {
+    "url": "wss://api.hyperliquid.xyz/ws",
+    "subscription_envelope": "{\"method\":\"subscribe\",\"subscription\":{\"type\":...,\"coin\":\"BTC\"}}",
+    "subscriptions": [
+      {
+        "method": "subscribe",
+        "subscription": {
+          "type": "l2Book",
+          "coin": "BTC"
+        }
+      },
+      {
+        "method": "subscribe",
+        "subscription": {
+          "type": "trades",
+          "coin": "BTC"
+        }
+      },
+      {
+        "method": "subscribe",
+        "subscription": {
+          "type": "activeAssetCtx",
+          "coin": "BTC"
+        }
+      }
+    ],
+    "connect_attempts": 1,
+    "connect_errors": [],
+    "opened_at": "2026-12-31T13:24:05.078438Z",
+    "stopped_at": "2026-12-31T13:24:50.079502Z",
+    "elapsed_seconds": 45.001,
+    "stop_reason": "max_duration_45.0s_reached",
+    "min_record_seconds": 15.0,
+    "max_record_seconds": 45.0,
+    "target_l2book_events": 10,
+    "event_count": 103,
+    "counts_by_channel": {
+      "activeAssetCtx": 45,
+      "l2Book": 3,
+      "pong": 1,
+      "subscriptionResponse": 3,
+      "trades": 51
+    },
+    "non_json_messages": 0,
+    "ping_sent": true,
+    "pong_received": true,
+    "pong_raw": {
+      "channel": "pong"
+    },
+    "error": null,
+    "ping_sent_at": "2026-12-31T13:24:05.078603Z"
+  },
+  "completed_at_utc": "2026-12-31T13:24:50.277942Z"
+}

@@ -1,0 +1,342 @@
+{
+  "fixture": "p2-public-market-data",
+  "exchange": "binance_usdm",
+  "access": "public market data only; no API key, no private key, no signed requests",
+  "recorded_at_utc": "2026-12-31T13:22:57.744049Z",
+  "recorded_date_utc": "2026-12-31",
+  "script": "scripts/record_p2_market_fixtures.py",
+  "command": "uv run python scripts/record_p2_market_fixtures.py",
+  "rest_timeout_seconds": 20.0,
+  "rest_retries": 3,
+  "ws_open_timeout_seconds": 20.0,
+  "ws_min_record_seconds": 15.0,
+  "ws_max_record_seconds": 45.0,
+  "error": null,
+  "errors": [],
+  "rest": {
+    "exchange_info": {
+      "url": "https://fapi.binance.com/fapi/v1/exchangeInfo",
+      "method": "GET",
+      "request_body": null,
+      "status": 200,
+      "attempts": 1,
+      "latency_seconds": 1.657,
+      "response_bytes": 1223002,
+      "error": null,
+      "trimmed": false,
+      "criterion": "full response kept verbatim (1223002 bytes <= 2097152 byte threshold)",
+      "symbols_total": 983,
+      "symbols_saved": 983,
+      "top_level_keys": [
+        "assets",
+        "exchangeFilters",
+        "futuresType",
+        "rateLimits",
+        "serverTime",
+        "symbols",
+        "timezone"
+      ]
+    },
+    "depth": {
+      "url": "https://fapi.binance.com/fapi/v1/depth?symbol=BTCUSDT&limit=1000",
+      "method": "GET",
+      "request_body": null,
+      "status": 200,
+      "attempts": 1,
+      "latency_seconds": 0.449,
+      "response_bytes": 42093,
+      "error": null,
+      "last_update_id": 12593338839746,
+      "bids_count": 1000,
+      "asks_count": 1000,
+      "aligned_with_ws": true,
+      "snapshot_attempt_number": 1,
+      "captured_after_depth_events": 2,
+      "captured_at_utc": "2026-12-31T13:23:25.128490Z"
+    },
+    "premium_index": {
+      "url": "https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT",
+      "method": "GET",
+      "request_body": null,
+      "status": 200,
+      "attempts": 1,
+      "latency_seconds": 0.114,
+      "response_bytes": 231,
+      "error": null,
+      "symbol": "BTCUSDT",
+      "mark_price": "50954.60000000",
+      "index_price": "50967.25488372",
+      "last_funding_rate": "0.00010000",
+      "next_funding_time": 1798732800000,
+      "time": 1798723379000,
+      "top_level_keys": [
+        "estimatedSettlePrice",
+        "indexPrice",
+        "interestRate",
+        "lastFundingRate",
+        "markPrice",
+        "nextFundingTime",
+        "symbol",
+        "time"
+      ]
+    },
+    "funding_rate": {
+      "url": "https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=10",
+      "method": "GET",
+      "request_body": null,
+      "status": 200,
+      "attempts": 1,
+      "latency_seconds": 0.116,
+      "response_bytes": 1261,
+      "error": null,
+      "records_count": 10,
+      "latest_funding_time": 1798704000000,
+      "latest_funding_rate": "0.00010000",
+      "record_keys": [
+        "fundingRate",
+        "fundingTime",
+        "markPrice",
+        "rateType",
+        "symbol"
+      ]
+    },
+    "open_interest": {
+      "url": "https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT",
+      "method": "GET",
+      "request_body": null,
+      "status": 200,
+      "attempts": 1,
+      "latency_seconds": 0.12,
+      "response_bytes": 69,
+      "error": null,
+      "symbol": "BTCUSDT",
+      "open_interest": "122812.791",
+      "time": 1798723374999,
+      "top_level_keys": [
+        "openInterest",
+        "symbol",
+        "time"
+      ]
+    }
+  },
+  "aggTrade_markPrice_probe": {
+    "description": "Per-run comparison of the legacy unrouted Binance WS URL vs the routed /market URL for btcusdt@aggTrade + btcusdt@markPrice@1s (Binance WS route migration 2026-04-23; see docs/p2/EXCHANGE_API_VERIFICATION.md section 1.3).",
+    "probed_at_utc": "2026-12-31T13:23:00.978781Z",
+    "probe_duration_seconds_each": 8.0,
+    "probed_concurrently": true,
+    "probes": {
+      "legacy_unrouted": {
+        "name": "legacy_unrouted",
+        "url": "wss://fstream.binance.com/stream?streams=btcusdt@aggTrade/btcusdt@markPrice@1s",
+        "duration_seconds": 8.0,
+        "connect_attempts": 1,
+        "connect_errors": [],
+        "messages_received": 0,
+        "json_messages": 0,
+        "non_json_messages": 0,
+        "counts_by_stream": {},
+        "counts_by_event_type_e": {},
+        "sample_event_types": [],
+        "elapsed_seconds": 8.0,
+        "error": null
+      },
+      "market_routed": {
+        "name": "market_routed",
+        "url": "wss://fstream.binance.com/market/stream?streams=btcusdt@aggTrade/btcusdt@markPrice@1s",
+        "duration_seconds": 8.0,
+        "connect_attempts": 1,
+        "connect_errors": [],
+        "messages_received": 112,
+        "json_messages": 112,
+        "non_json_messages": 0,
+        "counts_by_stream": {
+          "btcusdt@aggTrade": 104,
+          "btcusdt@markPrice@1s": 8
+        },
+        "counts_by_event_type_e": {
+          "aggTrade": 104,
+          "markPriceUpdate": 8
+        },
+        "sample_event_types": [
+          "aggTrade",
+          "markPriceUpdate"
+        ],
+        "elapsed_seconds": 8.002,
+        "error": null
+      }
+    },
+    "outcome": "legacy_unrouted_silent_market_routed_delivers",
+    "legacy_unrouted_messages": 0,
+    "market_routed_messages": 112,
+    "market_routed_counts_by_event_type_e": {
+      "aggTrade": 104,
+      "markPriceUpdate": 8
+    },
+    "market_routed_counts_by_stream": {
+      "btcusdt@aggTrade": 104,
+      "btcusdt@markPrice@1s": 8
+    },
+    "probe_errors": [],
+    "is_binance_outage": false,
+    "earlier_zero_message_explanation": "Earlier recordings used the unrouted URL wss://fstream.binance.com/stream?streams=... and received 0 aggTrade/markPrice messages because unrouted connections only receive Public-group streams after the 2026-04-23 route migration - not because those streams were discontinued.",
+    "recorded_in_ws_stream": true,
+    "recorded_ws_connections": [
+      {
+        "name": "public",
+        "url": "wss://fstream.binance.com/public/stream?streams=btcusdt@depth@100ms/btcusdt@bookTicker",
+        "streams": [
+          "btcusdt@depth@100ms",
+          "btcusdt@bookTicker"
+        ]
+      },
+      {
+        "name": "market",
+        "url": "wss://fstream.binance.com/market/stream?streams=btcusdt@aggTrade/btcusdt@markPrice@1s",
+        "streams": [
+          "btcusdt@aggTrade",
+          "btcusdt@markPrice@1s"
+        ]
+      }
+    ],
+    "conclusion": "The legacy unrouted URL (wss://fstream.binance.com/stream?streams=btcusdt@aggTrade/btcusdt@markPrice@1s) returned 0 messages, while the routed Market URL (wss://fstream.binance.com/market/stream?streams=...same streams...) delivered messages within the 8s probe (aggTrade=104, markPriceUpdate=8). This matches Binance's 2026-04-23 WS route migration: unrouted connections only receive Public-group data, and aggTrade/markPrice belong to the Market group. Earlier 0-message results on the unrouted URL were a routing issue, NOT a stream shutdown. The recorder now records btcusdt@aggTrade and btcusdt@markPrice@1s over the /market route."
+  },
+  "websocket": {
+    "transport": "two routed websocket connections (Binance WS route migration 2026-04-23): /public/stream for depthUpdate+bookTicker, /market/stream for aggTrade+markPriceUpdate; unrouted legacy URLs only deliver Public-group data",
+    "connections": {
+      "public": {
+        "url": "wss://fstream.binance.com/public/stream?streams=btcusdt@depth@100ms/btcusdt@bookTicker",
+        "streams": [
+          "btcusdt@depth@100ms",
+          "btcusdt@bookTicker"
+        ],
+        "route_group": "Public (high-frequency public market data)",
+        "expected_event_types": [
+          "depthUpdate",
+          "bookTicker"
+        ],
+        "connect_attempts": 1,
+        "connect_errors": [],
+        "closed_at": null,
+        "close_error": null,
+        "event_count": 2723,
+        "counts_by_stream": {
+          "btcusdt@bookTicker": 2584,
+          "btcusdt@depth@100ms": 139
+        },
+        "counts_by_event_type_e": {
+          "bookTicker": 2584,
+          "depthUpdate": 139
+        }
+      },
+      "market": {
+        "url": "wss://fstream.binance.com/market/stream?streams=btcusdt@aggTrade/btcusdt@markPrice@1s",
+        "streams": [
+          "btcusdt@aggTrade",
+          "btcusdt@markPrice@1s"
+        ],
+        "route_group": "Market (regular market data)",
+        "expected_event_types": [
+          "aggTrade",
+          "markPriceUpdate"
+        ],
+        "connect_attempts": 1,
+        "connect_errors": [],
+        "closed_at": null,
+        "close_error": null,
+        "event_count": 199,
+        "counts_by_stream": {
+          "btcusdt@aggTrade": 184,
+          "btcusdt@markPrice@1s": 15
+        },
+        "counts_by_event_type_e": {
+          "aggTrade": 184,
+          "markPriceUpdate": 15
+        }
+      }
+    },
+    "urls": {
+      "public": "wss://fstream.binance.com/public/stream?streams=btcusdt@depth@100ms/btcusdt@bookTicker",
+      "market": "wss://fstream.binance.com/market/stream?streams=btcusdt@aggTrade/btcusdt@markPrice@1s"
+    },
+    "streams": [
+      "btcusdt@depth@100ms",
+      "btcusdt@bookTicker",
+      "btcusdt@aggTrade",
+      "btcusdt@markPrice@1s"
+    ],
+    "stream_notes": {
+      "btcusdt@depth@100ms": "public route; diff depth e=depthUpdate (U,u,pu,b,a); stop counter + REST snapshot sync",
+      "btcusdt@bookTicker": "public route; best bid/ask e=bookTicker (u,b,B,a,A); very high frequency",
+      "btcusdt@aggTrade": "market route; aggregated trades e=aggTrade (a,p,q,f,l,T,m,nq,st)",
+      "btcusdt@markPrice@1s": "market route; e=markPriceUpdate (p,i,P,r,T,ap,st); T = next funding time"
+    },
+    "opened_at": "2026-12-31T13:23:24.674583Z",
+    "stopped_at": "2026-12-31T13:23:39.764874Z",
+    "elapsed_seconds": 15.09,
+    "stop_reason": "min_duration_15.0s_and_targets_reached(depthUpdate>=20,aggTrade>=5,markPriceUpdate>=2)",
+    "min_record_seconds": 15.0,
+    "max_record_seconds": 45.0,
+    "targets": {
+      "depthUpdate_events": 20,
+      "aggTrade_events": 5,
+      "markPriceUpdate_events": 2,
+      "depth_event_condition": "data.e == \"depthUpdate\" or stream == \"btcusdt@depth@100ms\""
+    },
+    "record_fields": [
+      "recv_ts_ns",
+      "source",
+      "msg"
+    ],
+    "record_note": "msg is the unmodified raw payload parsed from JSON (keeps its original {\"stream\",\"data\"} structure); source is the routed connection that delivered it (\"public\" or \"market\"). Lines are in arrival order across both connections; the two connections are concurrent so cross-source ordering is by local receive time.",
+    "event_count": 2922,
+    "counts_by_source": {
+      "market": 199,
+      "public": 2723
+    },
+    "counts_by_stream": {
+      "btcusdt@aggTrade": 184,
+      "btcusdt@bookTicker": 2584,
+      "btcusdt@depth@100ms": 139,
+      "btcusdt@markPrice@1s": 15
+    },
+    "counts_by_event_type_e": {
+      "aggTrade": 184,
+      "bookTicker": 2584,
+      "depthUpdate": 139,
+      "markPriceUpdate": 15
+    },
+    "depth_update_events": 139,
+    "agg_trade_events": 184,
+    "mark_price_events": 15,
+    "non_json_messages": 0,
+    "connection_errors": {},
+    "error": null,
+    "sync_alignment": {
+      "official_rule_usdm": "open /public/stream and buffer -> GET /fapi/v1/depth -> drop events with u < lastUpdateId -> first processed event satisfies U <= lastUpdateId <= u -> each later event's pu equals the previous event's u",
+      "applied_rule": "drop depth events with u <= lastUpdateId (conservative; also satisfies the Spot form) and require U <= lastUpdateId < u on the first kept event",
+      "snapshot_last_update_id": 12593338839746,
+      "snapshot_attempts": 1,
+      "snapshot_fetch_failures": 0,
+      "refetch_reasons": [],
+      "snapshot_captured_after_depth_events": 2,
+      "depth_events_total": 139,
+      "dropped_u_le_last_update_id": 9,
+      "queued_after_snapshot": 130,
+      "first_after_snapshot": {
+        "U": 12593338839420,
+        "u": 12593338847487,
+        "pu": 12593338839394
+      },
+      "first_satisfies_U_le_lastUpdateId_le_u": true,
+      "first_satisfies_U_le_lastUpdateId_lt_u": true,
+      "first_satisfies_U_le_last_plus_1_le_u": true,
+      "accepted": true,
+      "live_verified_during_recording": true,
+      "pu_chain_contiguous_after_snapshot": true,
+      "depth_events_source_connection": "public",
+      "note": "depthUpdate events come from the /public routed connection; aggTrade and markPriceUpdate come from the /market connection (see counts_by_source and connections.*.counts_by_event_type_e)"
+    },
+    "missing_expected_event_types": []
+  },
+  "completed_at_utc": "2026-12-31T13:24:50.277942Z"
+}

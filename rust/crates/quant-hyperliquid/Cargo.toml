@@ -1,0 +1,35 @@
+[package]
+name = "quant-hyperliquid"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Hyperliquid public market-data gateway (REST /info + WebSocket)"
+
+[dependencies]
+quant-core.workspace = true
+quant-events.workspace = true
+quant-orderbook.workspace = true
+quant-gateway.workspace = true
+futures-util.workspace = true
+reqwest.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+quant-gateway = { workspace = true, features = ["testkit"] }
+tokio = { workspace = true, features = ["test-util"] }
+
+[[bench]]
+name = "hyperliquid_bench"
+harness = false
+
+[lints]
+workspace = true

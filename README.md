@@ -3,7 +3,8 @@
 An exchange-agnostic crypto quant trading and research framework, currently
 being upgraded incrementally from Python to a **Rust + Python hybrid
 architecture** (see `docs/RUST_MIGRATION_PLAN.md`; P0 audit complete, P1 complete
-and reviewed on `feature/rust-quant-engine`, see `docs/P1_REVIEW.md`).
+and reviewed on `feature/rust-quant-engine` — see `docs/P1_REVIEW.md`, P2 public
+market-data gateway implemented on the same branch).
 
 The repository contains real implementations of unified `core/` data models,
 exchange-agnostic interfaces, a mock adapter with fault injection, Binance /
@@ -62,8 +63,10 @@ web_dashboard/               Web dashboard: performance/positions/orders/risk vi
                                semi-automatic rebalance and parameter tuning via a
                                mandatory preview->confirm flow, plus automated
                                paper-trading control. See web_dashboard/README.md.
-rust/                        Rust workspace (P1+: quant-core, quant-events,
-                               quant-orderbook, quant-py via PyO3)
+rust/                        Rust workspace (P1: quant-core, quant-events,
+                               quant-orderbook, quant-py via PyO3; P2:
+                               quant-gateway, quant-binance, quant-hyperliquid,
+                               apps/market-gateway)
 docs/                        P0 audit reports and migration plan
 
 tests/                       pytest suite (see "Testing" below)
