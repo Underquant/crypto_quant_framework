@@ -67,6 +67,7 @@ def set_trading_halted(conn: sqlite3.Connection, *, halted: bool, actor: str, re
 
     Returns the new halted state (always ``bool(halted)``) for the caller's response.
     """
-    full_reason = f"{reason or ('\u4eba\u5de5\u6682\u505c\u4ea4\u6613' if halted else '\u4eba\u5de5\u6062\u590d\u4ea4\u6613')}\uff08\u64cd\u4f5c\u4eba={actor}\uff09"
+    default_reason = "\u4eba\u5de5\u6682\u505c\u4ea4\u6613" if halted else "\u4eba\u5de5\u6062\u590d\u4ea4\u6613"
+    full_reason = f"{reason or default_reason}\uff08\u64cd\u4f5c\u4eba={actor}\uff09"
     execution_kill_switch.set_halted(conn, halted, reason=full_reason)
     return bool(halted)

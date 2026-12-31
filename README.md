@@ -1,14 +1,21 @@
-# Crypto Quant Framework (Skeleton)
+# Crypto Quant Framework
 
-An exchange-agnostic foundation for a crypto quant trading system. This
-repository is the **shared skeleton**: unified data models, abstract
-exchange interfaces, a fully working mock exchange adapter, storage
-plumbing, and placeholder risk/strategy/execution layers. It intentionally
-contains **no real exchange connectivity** — Binance, Bybit, and
-Hyperliquid adapters are separate, parallel work that plugs into the
-interfaces defined here.
+An exchange-agnostic crypto quant trading and research framework, currently
+being upgraded incrementally from Python to a **Rust + Python hybrid
+architecture** (see `docs/RUST_MIGRATION_PLAN.md`; P0 audit complete, P1 in
+progress on `feature/rust-quant-engine`).
 
-If you are building one of those adapters, **read "How to add a new
+The repository contains real implementations of unified `core/` data models,
+exchange-agnostic interfaces, a mock adapter with fault injection, Binance /
+Bybit / Hyperliquid market-data and trading adapters, backtest, execution,
+risk gates, strategy library, portfolio optimization, observability,
+notifications, and a web dashboard with an automated paper-trading runner.
+Real exchange trading is **disabled by default** and requires explicit
+opt-in flags; the default runner uses local paper trading with public
+Binance price feeds. Known limitations and unverified items are documented
+in `DELIVERY_NOTES.md` and `docs/ARCHITECTURE_AUDIT.md`.
+
+If you are adding or modifying an exchange adapter, **read "How to add a new
 exchange adapter" below before writing any code.**
 
 ---
@@ -43,14 +50,21 @@ storage/                     Persistence layer
   sqlite_models.py              SQLAlchemy models (orders/trades/snapshots/config)
   alembic/                       Alembic migration environment + baseline migration
 
-risk/interfaces.py           Risk-check interfaces (TODO: real limit logic)
-strategy/interfaces.py       Strategy interface (TODO: real decision logic)
-execution/interfaces.py      Order execution interface (TODO: real retry/idempotency logic)
-web_dashboard/                Lightweight web dashboard: read-only performance/
-                               positions/orders/risk views, semi-automatic
-                               rebalance and strategy-parameter tuning via a
-                               mandatory preview->confirm flow. See
-                               web_dashboard/README.md before using it.
+adapters/                    Real Binance / Bybit / Hyperliquid adapters
+backtest/                    Historical candle replay + cost/fill model
+execution/                   Order executor, reconciliation, auto_trader (paper default)
+risk/                        Risk gates, limits, kill-switch integration
+strategy/                    Strategy interfaces and concrete strategies
+portfolio_optimization/      Portfolio weighting / optimization
+observability/               Latency instrumentation and diagnostics
+notifications/               Alert delivery channels
+web_dashboard/               Web dashboard: performance/positions/orders/risk views,
+                               semi-automatic rebalance and parameter tuning via a
+                               mandatory preview->confirm flow, plus automated
+                               paper-trading control. See web_dashboard/README.md.
+rust/                        Rust workspace (P1+: quant-core, quant-events,
+                               quant-orderbook, quant-py via PyO3)
+docs/                        P0 audit reports and migration plan
 
 tests/                       pytest suite (see "Testing" below)
 
@@ -74,9 +88,10 @@ mypy .
 docker compose up --build
 ```
 
-No exchange credentials are required or read anywhere in this skeleton —
-`docker-compose.yml` mounts only local volumes for the SQLite file and
-the Parquet data directory.
+No exchange credentials are required for offline tests or the default paper
+trading runner — `docker-compose.yml` mounts only local volumes for the
+SQLite file and the Parquet data directory. Credentials are only read by
+adapters when explicitly configured for live/testnet trading.
 
 ---
 

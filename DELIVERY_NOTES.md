@@ -1,5 +1,16 @@
 # DELIVERY NOTES — crypto_quant_framework
 
+> **Update (P0 audit baseline, commit `c282d33`)**: the statement below that
+> "pytest was never actually executed in this sandbox" is superseded by the
+> P0 audit (`docs/ARCHITECTURE_AUDIT.md`). Measured on macOS 26.5.2 arm64
+> with `uv run pytest tests/ -v`: **613 passed, 8 deselected (`live`)**,
+> coverage **80%**; `uv run mypy .` reports **883 errors in 94 files**
+> (strict mode, non-blocking in CI); `uv run ruff check .` reports **1051**
+> findings (mostly `FURB157`). Raw logs are in `docs/p0/`. Real network
+> order lifecycle, Docker image build, and byte-level Hyperliquid signing
+> compatibility remain unverified — treat the "Known risks & unverified
+> items" section below as still authoritative for live trading.
+
 > **Update (realtime-latency observability pass)**: a new `observability/`
 > package was added after this document was written, with latency
 > checkpoint instrumentation wired into the mock market-data adapter, the
