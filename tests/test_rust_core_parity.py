@@ -8,6 +8,7 @@ before running pytest.
 from __future__ import annotations
 
 import json
+from dataclasses import fields as dataclass_fields
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
@@ -15,6 +16,8 @@ from typing import Any, cast
 import crypto_quant_core as rust_core
 import pytest
 
+import core.order as py_order_module
+import exchange_interface.errors as py_errors
 from core.contract import ContractSpec, FundingSchedule, MarginMode, PerpetualDetails
 from core.market_data import (
     Candle,
@@ -42,19 +45,6 @@ NS_PER_MS = 1_000_000
 
 def load_golden() -> dict[str, Any]:
     return cast("dict[str, Any]", json.loads(FIXTURE_PATH.read_text(encoding="utf-8")))
-
-
-def rust_attr(obj: Any, name: str) -> Any:
-    """Return a PyO3 attribute when the parallel binding work has exposed it."""
-    return getattr(obj, name, None)
-
-
-def require_rust_class(name: str) -> Any:
-    """Skip tests whose PyO3 binding is still being added in parallel."""
-    cls = getattr(rust_core, name, None)
-    if cls is None:
-        pytest.skip(f"PyO3 binding {name} is pending integration")
-    return cls
 
 
 def golden_rule(spec: dict[str, Any]) -> PrecisionRule:
@@ -231,22 +221,19 @@ def test_golden_precision_specs_parity() -> None:
         assert rs_spec.validate_notional(Decimal(1), Decimal(1)) == py_spec.validate_notional(
             Decimal(1), Decimal(1)
         )
-        rs_price = rust_attr(rs_spec, "price")
-        rs_quantity = rust_attr(rs_spec, "quantity")
-        if rs_price is not None and rs_quantity is not None:
-            assert rs_price.step == str(price.step)
-            assert rs_price.min_value == (str(price.min_value) if price.min_value is not None else None)
-            assert rs_price.max_value == (str(price.max_value) if price.max_value is not None else None)
-            assert rs_quantity.step == str(quantity.step)
-            assert rs_quantity.min_value == (
-                str(quantity.min_value) if quantity.min_value is not None else None
-            )
-            assert rs_quantity.max_value == (
-                str(quantity.max_value) if quantity.max_value is not None else None
-            )
-        rs_min_notional = rust_attr(rs_spec, "min_notional")
-        if rs_min_notional is not None:
-            assert rs_min_notional == (str(min_notional) if min_notional is not None else None)
+        rs_price = rs_spec.price
+        rs_quantity = rs_spec.quantity
+        assert rs_price.step == str(price.step)
+        assert rs_price.min_value == (str(price.min_value) if price.min_value is not None else None)
+        assert rs_price.max_value == (str(price.max_value) if price.max_value is not None else None)
+        assert rs_quantity.step == str(quantity.step)
+        assert rs_quantity.min_value == (
+            str(quantity.min_value) if quantity.min_value is not None else None
+        )
+        assert rs_quantity.max_value == (
+            str(quantity.max_value) if quantity.max_value is not None else None
+        )
+        assert rs_spec.min_notional == (str(min_notional) if min_notional is not None else None)
         for check in case["validate_notional"]:
             expected = py_spec.validate_notional(Decimal(check["price"]), Decimal(check["quantity"]))
             assert expected == check["expected"]
@@ -344,9 +331,7 @@ def test_golden_contract_invariant_parity() -> None:
         "0.01",
         "0.001",
     )
-    # Stub is being updated by the main agent; getattr keeps the runtime assertion intact.
-    margin_source = rust_attr(rs_perp_details, "maintenance_margin_source")
-    assert margin_source is not None and margin_source.value == "PLACEHOLDER"
+    assert rs_perp_details.maintenance_margin_source.value == "PLACEHOLDER"
 
     with pytest.raises(ValueError):
         ContractSpec(symbol=spot, precision=py_precision, is_active=True, perpetual=py_perp_details)
@@ -393,9 +378,6 @@ def test_golden_contract_specs_field_parity() -> None:
             )
             assert perp.liquidation_fee_rate == Decimal(expected_perp["liquidation_fee_rate"])
 
-    # PyO3 contract getters beyond is_perpetual are being extended in parallel.
-    if rust_attr(rust_core.PyContractSpec, "symbol") is None:
-        pytest.skip("PyO3 PyContractSpec getters are pending integration")
     rs_precision = rust_core.PyPrecisionSpec(
         rust_core.PyPrecisionRule("0.01"), rust_core.PyPrecisionRule("0.001")
     )
@@ -427,11 +409,11 @@ def test_golden_contract_specs_field_parity() -> None:
                 perp_data["liquidation_fee_rate"],
             )
         rs_spec = rust_core.PyContractSpec(rs_symbol, rs_precision, case["is_active"], rs_perp)
-        assert rust_attr(rs_spec, "symbol").canonical == sym["canonical"]
-        assert rust_attr(rs_spec, "is_active") == case["is_active"]
+        assert rs_spec.symbol.canonical == sym["canonical"]
+        assert rs_spec.is_active == case["is_active"]
         assert rs_spec.is_perpetual == case["is_perpetual"]
         if rs_perp is not None and perp_data is not None:
-            details = rust_attr(rs_spec, "perpetual")
+            details = rs_spec.perpetual
             assert details is not None
             assert details.contract_multiplier == perp_data["contract_multiplier"]
             assert details.default_margin_mode.value == perp_data["default_margin_mode"]
@@ -441,10 +423,9 @@ def test_golden_contract_specs_field_parity() -> None:
             assert details.funding.funding_rate_cap == cap
             assert details.maintenance_margin_rate == perp_data["maintenance_margin_rate"]
             assert details.liquidation_fee_rate == perp_data["liquidation_fee_rate"]
-            source = rust_attr(details, "maintenance_margin_source")
-            assert source is not None and source.value == perp_data["maintenance_margin_source"]
+            assert details.maintenance_margin_source.value == perp_data["maintenance_margin_source"]
         else:
-            assert rust_attr(rs_spec, "perpetual") is None
+            assert rs_spec.perpetual is None
 
 
 def test_golden_order_state_machine_parity() -> None:
@@ -471,7 +452,7 @@ def test_golden_order_state_machine_parity() -> None:
             rust_core.PyOrderType.Limit if case["order_type"] == "LIMIT" else rust_core.PyOrderType.Market,
             case["quantity"],
             case["price"],
-            created,
+            created_at=created,
         )
         py_error = False
         rs_error = False
@@ -525,7 +506,7 @@ def test_golden_order_fields_parity() -> None:
 
 
 def test_golden_order_fields_pyo3_parity() -> None:
-    """PyO3 full-field getters/constructor are being extended in parallel."""
+    """PyO3 full-field getters/constructor match golden order fields."""
     golden = load_golden()
     created = rust_core.PyTimestampNs.from_epoch_ms(1_700_000_000_000)
     for case in golden["order_fields"]:
@@ -548,7 +529,7 @@ def test_golden_order_fields_pyo3_parity() -> None:
             else rust_core.PyOrderType.Market,
             case["quantity"],
             case["price"],
-            created,
+            created_at=created,
             time_in_force=getattr(rust_core.PyTimeInForce, case["time_in_force"]),
             reduce_only=case["reduce_only"],
             exchange_order_id=case["exchange_order_id"],
@@ -558,13 +539,13 @@ def test_golden_order_fields_pyo3_parity() -> None:
             updated_at=rust_core.PyTimestampNs.from_epoch_ns(case["updated_at_ns"]),
             rejection_reason=case["rejection_reason"],
         )
-        assert rust_attr(rs_order, "client_order_id") == case["client_order_id"]
-        assert rust_attr(rs_order, "symbol").canonical == case["symbol"]
-        assert rust_attr(rs_order, "side").value == case["side"]
-        assert rust_attr(rs_order, "order_type").value == case["order_type"]
-        assert rust_attr(rs_order, "quantity") == case["quantity"]
-        assert rust_attr(rs_order, "price") == case["price"]
-        assert rust_attr(rs_order, "created_at").epoch_ns == case["created_at_ns"]
+        assert rs_order.client_order_id == case["client_order_id"]
+        assert rs_order.symbol.canonical == case["symbol"]
+        assert rs_order.side.value == case["side"]
+        assert rs_order.order_type.value == case["order_type"]
+        assert rs_order.quantity == case["quantity"]
+        assert rs_order.price == case["price"]
+        assert rs_order.created_at.epoch_ns == case["created_at_ns"]
         for status, at_ms in zip(case["transitions"], case["transitions_at_ms"], strict=True):
             rs_order.transition_to(
                 getattr(rust_core.PyOrderStatus, status),
@@ -647,8 +628,8 @@ def test_golden_market_events_parity() -> None:
             case["sequence"],
         )
         decoded = rust_core.PyOrderBookSnapshot.from_json(rs_snapshot.to_json())
-        assert rust_attr(decoded, "sequence") == case["sequence"]
-        assert rust_attr(decoded, "is_snapshot") == case["is_snapshot"]
+        assert decoded.sequence == case["sequence"]
+        assert decoded.is_snapshot == case["is_snapshot"]
 
     for case in market["order_book_deltas"]:
         assert case["first_update_id"] > 0
@@ -722,17 +703,151 @@ def test_golden_market_events_parity() -> None:
         assert case["detected_at_ns"] > 0
 
 
+def _stamps_from_golden(value: dict[str, Any]) -> rust_core.PyEventTimestamps:
+    exchange_ns = value["exchange_ts_ns"]
+    return rust_core.PyEventTimestamps(
+        rust_core.PyTimestampNs.from_epoch_ns(exchange_ns) if exchange_ns is not None else None,
+        rust_core.PyTimestampNs.from_epoch_ns(value["receive_ts_ns"]),
+        rust_core.PyTimestampNs.from_epoch_ns(value["processing_ts_ns"]),
+        value["monotonic_ns"],
+    )
+
+
 def test_golden_market_events_pyo3_parity() -> None:
-    """Full event bindings (TradeTick/FundingEvent/Candle/GapEvent) are pending in parallel."""
-    require_rust_class("PyTradeTick")
-    require_rust_class("PyFundingEvent")
-    require_rust_class("PyCandle")
+    """Every PyO3 market event type matches its golden fields and JSON round-trip."""
     golden = load_golden()
     market = golden["market_events"]
-    assert len(market["trade_ticks"]) == 1
-    assert len(market["funding_events"]) == 1
-    assert len(market["candles"]) == 1
-    assert len(market["gap_events"]) == 1
+    symbols_by_canonical = {s["canonical"]: golden_symbol(s) for s in golden["symbols"]}
+    rs_symbols = {
+        canonical: rust_core.PyInstrumentId.from_symbol(symbol)
+        for canonical, symbol in symbols_by_canonical.items()
+    }
+
+    assert len(market["order_book_deltas"]) == 2
+    for case in market["order_book_deltas"]:
+        delta = rust_core.PyOrderBookDelta(
+            rs_symbols[case["symbol"]],
+            _stamps_from_golden(case["timestamp"]),
+            [rust_core.PyOrderBookLevel(p, q) for p, q in case["bids"]],
+            [rust_core.PyOrderBookLevel(p, q) for p, q in case["asks"]],
+            case["first_update_id"],
+            case["last_update_id"],
+            case["prev_update_id"],
+            purge=case["purge"],
+        )
+        assert delta.symbol.canonical == case["symbol"]
+        assert [(l.price, l.quantity) for l in delta.bids] == [tuple(x) for x in case["bids"]]
+        assert [(l.price, l.quantity) for l in delta.asks] == [tuple(x) for x in case["asks"]]
+        assert delta.first_update_id == case["first_update_id"]
+        assert delta.last_update_id == case["last_update_id"]
+        assert delta.prev_update_id == case["prev_update_id"]
+        assert delta.purge == case["purge"]
+        decoded_delta = rust_core.PyOrderBookDelta.from_json(delta.to_json())
+        assert decoded_delta.last_update_id == case["last_update_id"]
+        assert decoded_delta.purge == case["purge"]
+
+    for case in market["trade_ticks"]:
+        side = rust_core.PyTickSide.Buy if case["side"] == "BUY" else rust_core.PyTickSide.Sell
+        tick = rust_core.PyTradeTick(
+            rs_symbols[case["symbol"]],
+            _stamps_from_golden(case["timestamp"]),
+            case["price"],
+            case["quantity"],
+            side,
+            case["trade_id"],
+        )
+        py_tick = Tick(
+            symbol=symbols_by_canonical[case["symbol"]],
+            timestamp=Timestamp.from_ms(case["timestamp"]["exchange_ts_ns"] // NS_PER_MS),
+            price=Decimal(case["price"]),
+            quantity=Decimal(case["quantity"]),
+            side=TickSide(case["side"]),
+            trade_id=case["trade_id"],
+        )
+        assert tick.symbol.canonical == py_tick.symbol.canonical
+        assert Decimal(tick.price) == py_tick.price
+        assert Decimal(tick.quantity) == py_tick.quantity
+        assert tick.side.value == py_tick.side.value
+        assert tick.trade_id == py_tick.trade_id
+        assert tick.timestamp.exchange_ts_ms() == py_tick.timestamp.epoch_ms
+        decoded_tick = rust_core.PyTradeTick.from_json(tick.to_json())
+        assert decoded_tick.trade_id == case["trade_id"]
+        assert decoded_tick.price == case["price"]
+
+    for case in market["funding_events"]:
+        next_ns = case["next_funding_time"]["epoch_ns"] if case["next_funding_time"] else None
+        funding = rust_core.PyFundingEvent(
+            rs_symbols[case["symbol"]],
+            _stamps_from_golden(case["timestamp"]),
+            case["funding_rate"],
+            is_settled=case["is_settled"],
+            next_funding_time=rust_core.PyTimestampNs.from_epoch_ns(next_ns) if next_ns else None,
+        )
+        assert funding.funding_rate == case["funding_rate"]
+        assert funding.is_settled == case["is_settled"]
+        assert (funding.next_funding_time.epoch_ns if funding.next_funding_time else None) == next_ns
+        decoded_funding = rust_core.PyFundingEvent.from_json(funding.to_json())
+        assert decoded_funding.is_settled == case["is_settled"]
+        assert decoded_funding.funding_rate == case["funding_rate"]
+
+    for case in market["candles"]:
+        candle = rust_core.PyCandle(
+            rs_symbols[case["symbol"]],
+            rust_core.PyTimestampNs.from_epoch_ns(case["open_time"]["epoch_ns"]),
+            rust_core.PyTimestampNs.from_epoch_ns(case["close_time"]["epoch_ns"]),
+            case["interval"],
+            case["open"],
+            case["high"],
+            case["low"],
+            case["close"],
+            case["volume"],
+            case["quote_volume"],
+            case["trade_count"],
+            case["is_closed"],
+        )
+        assert candle.open_time.epoch_ms() == case["open_time"]["epoch_ms"]
+        assert candle.close_time.epoch_ms() == case["close_time"]["epoch_ms"]
+        assert candle.interval == case["interval"]
+        assert (candle.open, candle.high, candle.low, candle.close) == (
+            case["open"], case["high"], case["low"], case["close"]
+        )
+        assert candle.volume == case["volume"]
+        assert candle.quote_volume == case["quote_volume"]
+        assert candle.trade_count == case["trade_count"]
+        assert candle.is_closed == case["is_closed"]
+        decoded_candle = rust_core.PyCandle.from_json(candle.to_json())
+        assert decoded_candle.close == case["close"]
+        assert decoded_candle.is_closed == case["is_closed"]
+
+    for case in market["gap_events"]:
+        gap = rust_core.PyGapEvent(
+            rs_symbols[case["symbol"]],
+            case["expected_sequence"],
+            case["received_sequence"],
+            case["missing_count"],
+            rust_core.PyTimestampNs.from_epoch_ns(case["detected_at_ns"]),
+        )
+        assert gap.symbol.canonical == case["symbol"]
+        assert gap.expected_sequence == case["expected_sequence"]
+        assert gap.received_sequence == case["received_sequence"]
+        assert gap.missing_count == case["missing_count"]
+        assert gap.detected_at_ns == case["detected_at_ns"]
+        assert gap.detected_at.epoch_ns == case["detected_at_ns"]
+        assert gap.action.value == case["action"]
+
+    # Defaults must match Python dataclass defaults, not diverge silently.
+    first_sym = rs_symbols[market["funding_events"][0]["symbol"]]
+    stamps = rust_core.PyEventTimestamps.from_exchange_ms(1_700_000_000_000)
+    funding_default = dataclass_fields(FundingEvent)[3].default
+    candle_default = dataclass_fields(Candle)[-1].default
+    assert funding_default is True and candle_default is True
+    assert rust_core.PyFundingEvent(first_sym, stamps, "0.0001").is_settled is funding_default
+    assert rust_core.PyCandle(
+        first_sym,
+        rust_core.PyTimestampNs.from_epoch_ms(1_700_000_000_000),
+        rust_core.PyTimestampNs.from_epoch_ms(1_700_000_059_999),
+        "1m", "1", "1", "1", "1", "1",
+    ).is_closed is candle_default
 
 
 def test_orderbook_snapshot_delta_gap_and_recovery_parity() -> None:
@@ -797,3 +912,163 @@ def test_orderbook_snapshot_delta_gap_and_recovery_parity() -> None:
     assert validator.check_delta(symbol, make_delta(11, "60000", "1")) == "accept"
     assert validator.check_delta(symbol, make_delta(11, "60000", "1")) == "duplicate_or_stale"
     assert validator.check_delta(symbol, make_delta(15, "60000", "1")) == "gap"
+
+
+
+def test_python_exception_identity_and_catch_compatibility() -> None:
+    for name in (
+        "ExchangeError",
+        "NetworkError",
+        "AuthenticationError",
+        "RateLimitError",
+        "InsufficientBalanceError",
+        "OrderNotFoundError",
+        "InvalidSymbolError",
+        "InvalidOrderParamsError",
+        "ExchangeTimeoutError",
+    ):
+        assert getattr(rust_core, name) is getattr(py_errors, name)
+    assert rust_core.InvalidOrderTransitionError is py_order_module.InvalidOrderTransitionError
+    assert issubclass(rust_core.SequenceGapError, py_errors.ExchangeError)
+    assert issubclass(rust_core.SnapshotRequiredError, py_errors.ExchangeError)
+
+    with pytest.raises(py_errors.InvalidSymbolError):
+        rust_core.PyInstrumentId(
+            "bad:venue", "BTC", "USDT", rust_core.PyMarketType.Spot, "BTCUSDT"
+        )
+
+    sym = rust_core.PyInstrumentId(
+        "binance", "BTC", "USDT", rust_core.PyMarketType.Spot, "BTCUSDT"
+    )
+    with pytest.raises(py_errors.InvalidOrderParamsError):
+        rust_core.PyOrder(
+            "c1", sym, rust_core.PyOrderSide.Buy, rust_core.PyOrderType.Limit, "1", None
+        )
+
+    order = rust_core.PyOrder(
+        "c1", sym, rust_core.PyOrderSide.Buy, rust_core.PyOrderType.Limit, "1", "60000"
+    )
+    order.transition_to(rust_core.PyOrderStatus.Filled)
+    with pytest.raises(py_order_module.InvalidOrderTransitionError):
+        order.transition_to(rust_core.PyOrderStatus.Canceled)
+
+
+def test_symbol_and_order_positional_compatibility() -> None:
+    py_symbol = Symbol("BTC", "USD", MarketType.LINEAR_PERPETUAL, "BINANCE", "BTC-USD-PERP")
+    rs_symbol = rust_core.PyInstrumentId.from_symbol(py_symbol)
+    assert rs_symbol.venue == "BINANCE"
+    assert rs_symbol.canonical == py_symbol.canonical
+    assert rs_symbol.symbol() == py_symbol
+    assert rs_symbol.to_symbol() == py_symbol
+
+    created_ms = 1_700_000_000_000
+    py_order = Order(
+        "pos-1",
+        py_symbol,
+        OrderSide.BUY,
+        OrderType.LIMIT,
+        Decimal(2),
+        Decimal(60000),
+        TimeInForce.IOC,
+        True,
+        "ex-1",
+        OrderStatus.PARTIALLY_FILLED,
+        Decimal("0.5"),
+        Decimal(59999),
+        Timestamp.from_ms(created_ms),
+        Timestamp.from_ms(created_ms + 5000),
+        None,
+    )
+    rs_order = rust_core.PyOrder(
+        "pos-1",
+        rs_symbol,
+        rust_core.PyOrderSide.BUY,
+        rust_core.PyOrderType.LIMIT,
+        "2",
+        "60000",
+        rust_core.PyTimeInForce.IOC,
+        True,
+        "ex-1",
+        rust_core.PyOrderStatus.PARTIALLY_FILLED,
+        "0.5",
+        "59999",
+        rust_core.PyTimestampNs.from_epoch_ms(created_ms),
+        rust_core.PyTimestampNs.from_epoch_ms(created_ms + 5000),
+        None,
+    )
+    assert rs_order.symbol.canonical == py_order.symbol.canonical
+    assert rs_order.time_in_force.value == py_order.time_in_force.value
+    assert rs_order.reduce_only == py_order.reduce_only
+    assert rs_order.exchange_order_id == py_order.exchange_order_id
+    assert rs_order.status.value == py_order.status.value
+    assert Decimal(rs_order.filled_quantity) == py_order.filled_quantity
+    assert rs_order.created_at.epoch_ms() == py_order.created_at.epoch_ms
+    assert rs_order.updated_at.epoch_ms() == py_order.updated_at.epoch_ms
+
+
+def test_json_and_orderbook_validation_cannot_be_bypassed() -> None:
+    sym = rust_core.PyInstrumentId(
+        "binance", "BTC", "USDT", rust_core.PyMarketType.LinearPerpetual, "BTCUSDT"
+    )
+    stamps = rust_core.PyEventTimestamps.from_exchange_ms(1_700_000_000_000)
+    book = rust_core.PyL2OrderBook(sym)
+    valid_snap = rust_core.PyOrderBookSnapshot(
+        sym,
+        stamps,
+        [rust_core.PyOrderBookLevel("60000", "1"), rust_core.PyOrderBookLevel("59999", "2")],
+        [rust_core.PyOrderBookLevel("60001", "1")],
+        sequence=100,
+    )
+    snap_dict = json.loads(valid_snap.to_json())
+
+    def bad_snap(mutate: Any) -> None:
+        payload = json.loads(valid_snap.to_json())
+        mutate(payload)
+        with pytest.raises(ValueError):
+            rust_core.PyOrderBookSnapshot.from_json(json.dumps(payload))
+
+    bad_snap(lambda d: d.update(is_snapshot=False))
+    bad_snap(lambda d: d["bids"][0].update(price="-5"))
+    bad_snap(lambda d: d["bids"][0].update(price="0"))
+    bad_snap(lambda d: d["bids"].reverse())
+    bad_snap(lambda d: d["bids"][0].update(quantity="0"))
+    bad_snap(lambda d: d["timestamp"].update(receive_ts_ns=0))
+    assert snap_dict["sequence"] == 100
+
+    # apply_snapshot also validates (and a snapshot without sequence cannot be usable).
+    no_seq_book = rust_core.PyL2OrderBook(sym)
+    no_seq_book.apply_snapshot(
+        rust_core.PyOrderBookSnapshot(sym, stamps, valid_snap.bids, valid_snap.asks, None)
+    )
+    assert no_seq_book.is_usable is False
+    assert no_seq_book.mid_price() is None
+
+    valid_delta = rust_core.PyOrderBookDelta(
+        sym, stamps, [rust_core.PyOrderBookLevel("60000", "1.5")], [], 101, 101, 100
+    )
+    delta_dict = json.loads(valid_delta.to_json())
+
+    def bad_delta(mutate: Any) -> None:
+        payload = json.loads(valid_delta.to_json())
+        mutate(payload)
+        with pytest.raises(ValueError):
+            rust_core.PyOrderBookDelta.from_json(json.dumps(payload))
+
+    bad_delta(lambda d: d["bids"][0].update(quantity="-1"))
+    bad_delta(lambda d: d["bids"][0].update(price="0"))
+    bad_delta(lambda d: d.update(first_update_id=0))
+    bad_delta(lambda d: d.update(last_update_id=99))
+    assert delta_dict["first_update_id"] == 101
+
+    book.apply_snapshot(valid_snap)
+    assert book.apply_delta(valid_delta) == "applied"
+    assert book.best_bid == ("60000", "1.5")
+
+    # pu mismatch with contiguous U must emit coherent chain-id fields.
+    pu_gap = rust_core.PyOrderBookDelta(
+        sym, stamps, [], [], 102, 102, 100
+    )
+    assert book.apply_delta(pu_gap) == "gap"
+    gap = book.last_gap
+    assert gap is not None
+    assert (gap.expected_sequence, gap.received_sequence, gap.missing_count) == (101, 100, 1)

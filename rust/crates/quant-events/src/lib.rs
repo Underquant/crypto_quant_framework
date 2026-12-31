@@ -45,17 +45,30 @@ impl OrderBookSnapshot {
         asks: Vec<OrderBookLevel>,
         sequence: Option<u64>,
     ) -> Result<Self> {
-        timestamp.validate()?;
-        ensure_sorted_and_positive(&bids, true)?;
-        ensure_sorted_and_positive(&asks, false)?;
-        Ok(Self {
+        let snapshot = Self {
             symbol,
             timestamp,
             bids,
             asks,
             sequence,
             is_snapshot: true,
-        })
+        };
+        snapshot.validate()?;
+        Ok(snapshot)
+    }
+
+    /// Validate invariants even when fields were populated via struct literal or serde.
+    pub fn validate(&self) -> Result<()> {
+        if !self.is_snapshot {
+            return Err(QuantError::InvalidEvent(
+                "full snapshot must have is_snapshot=true".into(),
+            ));
+        }
+        self.symbol.validate()?;
+        self.timestamp.validate()?;
+        ensure_sorted_and_positive(&self.bids, true)?;
+        ensure_sorted_and_positive(&self.asks, false)?;
+        Ok(())
     }
 
     #[must_use]
@@ -97,20 +110,7 @@ impl OrderBookDelta {
         last_update_id: u64,
         prev_update_id: u64,
     ) -> Result<Self> {
-        timestamp.validate()?;
-        if first_update_id == 0 || last_update_id < first_update_id {
-            return Err(QuantError::InvalidEvent(format!(
-                "invalid update id range U={first_update_id}, u={last_update_id}"
-            )));
-        }
-        for level in bids.iter().chain(asks.iter()) {
-            if level.quantity.value().is_sign_negative() {
-                return Err(QuantError::InvalidEvent(
-                    "order book delta quantity cannot be negative".into(),
-                ));
-            }
-        }
-        Ok(Self {
+        let delta = Self {
             symbol,
             timestamp,
             bids,
@@ -119,7 +119,41 @@ impl OrderBookDelta {
             last_update_id,
             prev_update_id,
             purge: false,
-        })
+        };
+        delta.validate()?;
+        Ok(delta)
+    }
+
+    /// Return this delta with the venue purge flag set or cleared.
+    #[must_use]
+    pub const fn with_purge(mut self, purge: bool) -> Self {
+        self.purge = purge;
+        self
+    }
+
+    /// Validate invariants even when fields were populated via struct literal or serde.
+    pub fn validate(&self) -> Result<()> {
+        self.symbol.validate()?;
+        self.timestamp.validate()?;
+        if self.first_update_id == 0 || self.last_update_id < self.first_update_id {
+            return Err(QuantError::InvalidEvent(format!(
+                "invalid update id range U={}, u={}",
+                self.first_update_id, self.last_update_id
+            )));
+        }
+        for level in self.bids.iter().chain(self.asks.iter()) {
+            if !level.price.is_positive() {
+                return Err(QuantError::InvalidEvent(
+                    "order book delta price must be positive".into(),
+                ));
+            }
+            if level.quantity.is_negative() {
+                return Err(QuantError::InvalidEvent(
+                    "order book delta quantity cannot be negative".into(),
+                ));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -191,6 +225,12 @@ pub enum GapAction {
     InvalidateBookAndSuspendSignals,
 }
 
+/// Sequence discontinuity or chain-link (`pu`) mismatch on one instrument stream.
+///
+/// For a forward gap (`U > last + 1`), `expected_sequence` is `last + 1` and
+/// `received_sequence` is the received `U`; `missing_count` counts skipped update ids.
+/// For a `pu` mismatch, `expected_sequence` is our last applied `u` and
+/// `received_sequence` is the received `pu`; `missing_count` is their absolute difference.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GapEvent {
     pub symbol: InstrumentId,
@@ -235,7 +275,49 @@ impl MarketEvent {
             Self::TradeTick(e) => Some(&e.timestamp),
             Self::FundingEvent(e) => Some(&e.timestamp),
             Self::ConnectionState(e) => Some(&e.timestamp),
+            // Candle carries domain open/close times and Gap carries detected_at;
+            // the four-basis envelope timestamps live on `EventEnvelope::timestamps`.
             Self::Candle(_) | Self::Gap(_) => None,
+        }
+    }
+
+    /// Validate the wrapped event after deserialization or field mutation.
+    pub fn validate(&self) -> Result<()> {
+        match self {
+            Self::OrderBookSnapshot(e) => e.validate(),
+            Self::OrderBookDelta(e) => e.validate(),
+            Self::TradeTick(e) => {
+                e.symbol.validate()?;
+                e.timestamp.validate()
+            }
+            Self::FundingEvent(e) => {
+                e.symbol.validate()?;
+                e.timestamp.validate()
+            }
+            Self::ConnectionState(e) => {
+                if let Some(symbol) = &e.symbol {
+                    symbol.validate()?;
+                }
+                e.timestamp.validate()
+            }
+            Self::Candle(e) => {
+                e.symbol.validate()?;
+                if e.open_time > e.close_time {
+                    return Err(QuantError::InvalidEvent(
+                        "candle open_time must not exceed close_time".into(),
+                    ));
+                }
+                Ok(())
+            }
+            Self::Gap(e) => {
+                e.symbol.validate()?;
+                if e.detected_at.epoch_ns() <= 0 {
+                    return Err(QuantError::InvalidTimestamp(
+                        "gap detected_at must be positive".into(),
+                    ));
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -251,13 +333,14 @@ pub struct EventEnvelope {
 
 impl EventEnvelope {
     pub fn new(sequence: u64, timestamps: EventTimestamps, payload: MarketEvent) -> Result<Self> {
-        timestamps.validate()?;
-        Ok(Self {
+        let envelope = Self {
             schema_version: SCHEMA_VERSION,
             sequence,
             timestamps,
             payload,
-        })
+        };
+        envelope.validate()?;
+        Ok(envelope)
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -269,13 +352,19 @@ impl EventEnvelope {
                 "envelope sequence starts at 1".into(),
             ));
         }
-        self.timestamps.validate()
+        self.timestamps.validate()?;
+        self.payload.validate()
     }
 }
 
 fn ensure_sorted_and_positive(levels: &[OrderBookLevel], descending: bool) -> Result<()> {
     for (i, level) in levels.iter().enumerate() {
-        if level.quantity.value().is_zero() || !level.quantity.value().is_sign_positive() {
+        if !level.price.is_positive() {
+            return Err(QuantError::InvalidEvent(
+                "snapshot level price must be positive".into(),
+            ));
+        }
+        if !level.quantity.is_positive() {
             return Err(QuantError::InvalidEvent(
                 "snapshot level quantity must be positive".into(),
             ));
@@ -376,5 +465,56 @@ mod tests {
     fn delta_rejects_invalid_sequence_range() {
         let delta = OrderBookDelta::new(instrument(), stamps(), vec![], vec![], 20, 10, 0);
         assert!(delta.is_err());
+    }
+
+    #[test]
+    fn snapshot_and_delta_reject_non_positive_prices_and_snapshot_false() {
+        let neg_price = level("-1", "1");
+        assert!(OrderBookSnapshot::new(
+            instrument(),
+            stamps(),
+            vec![neg_price.clone()],
+            vec![],
+            Some(1),
+        )
+        .is_err());
+        assert!(OrderBookDelta::new(
+            instrument(),
+            stamps(),
+            vec![level("100", "0")],
+            vec![],
+            2,
+            2,
+            1,
+        )
+        .is_ok());
+        assert!(OrderBookDelta::new(
+            instrument(),
+            stamps(),
+            vec![level("0", "1")],
+            vec![],
+            2,
+            2,
+            1,
+        )
+        .is_err());
+
+        let mut raw: OrderBookSnapshot = serde_json::from_value(serde_json::json!({
+            "symbol": instrument(),
+            "timestamp": stamps(),
+            "bids": [neg_price],
+            "asks": [],
+            "sequence": 1,
+            "is_snapshot": false,
+        }))
+        .expect("serde bypasses constructor");
+        assert!(raw.validate().is_err());
+        raw.is_snapshot = true;
+        raw.bids[0].price = Price::new(dec("10"));
+        assert!(raw.validate().is_ok());
+    }
+
+    fn level(price: &str, qty: &str) -> OrderBookLevel {
+        OrderBookLevel::new(Price::new(dec(price)), Quantity::new(dec(qty)))
     }
 }

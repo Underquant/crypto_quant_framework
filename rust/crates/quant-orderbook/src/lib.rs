@@ -62,14 +62,22 @@ impl SequenceValidator {
             return SequenceOutcome::DuplicateOrStale;
         }
 
-        // `pu` must chain to our last applied update id when present.
-        if delta.prev_update_id != 0 && delta.prev_update_id != last {
-            return Self::gap_event(symbol, last + 1, delta.first_update_id, detected_at);
-        }
-
         // A first update id beyond last+1 means at least one delta was missed.
         if delta.first_update_id > last.saturating_add(1) {
             return Self::gap_event(symbol, last + 1, delta.first_update_id, detected_at);
+        }
+
+        // `pu` must chain to our last applied update id when present. Report
+        // the mismatched chain ids (last u vs received pu), never expected==received.
+        if delta.prev_update_id != 0 && delta.prev_update_id != last {
+            return SequenceOutcome::Gap(GapEvent {
+                symbol: symbol.clone(),
+                expected_sequence: last,
+                received_sequence: delta.prev_update_id,
+                missing_count: last.abs_diff(delta.prev_update_id),
+                detected_at,
+                action: GapAction::InvalidateBookAndSuspendSignals,
+            });
         }
 
         self.last_update_id = Some(delta.last_update_id);
@@ -159,18 +167,14 @@ impl L2OrderBook {
     /// Replace the entire book from a REST/WS full snapshot.
     pub fn apply_snapshot(&mut self, snapshot: &OrderBookSnapshot) -> Result<()> {
         self.ensure_symbol(&snapshot.symbol)?;
-        snapshot.timestamp.validate()?;
+        snapshot.validate()?;
         self.bids.clear();
         self.asks.clear();
         for level in &snapshot.bids {
-            if !level.quantity.value().is_zero() && level.quantity.value().is_sign_positive() {
-                self.bids.insert(Reverse(level.price), level.quantity);
-            }
+            self.bids.insert(Reverse(level.price), level.quantity);
         }
         for level in &snapshot.asks {
-            if !level.quantity.value().is_zero() && level.quantity.value().is_sign_positive() {
-                self.asks.insert(level.price, level.quantity);
-            }
+            self.asks.insert(level.price, level.quantity);
         }
         self.validator.reset_from_snapshot(snapshot.sequence);
         self.invalidated = snapshot.sequence.is_none();
@@ -188,7 +192,7 @@ impl L2OrderBook {
     /// Apply an incremental delta, emitting a gap event on any sequence break.
     pub fn apply_delta(&mut self, delta: &OrderBookDelta) -> Result<ApplyOutcome> {
         self.ensure_symbol(&delta.symbol)?;
-        delta.timestamp.validate()?;
+        delta.validate()?;
 
         if self.invalidated {
             return Ok(ApplyOutcome::RequiresSnapshot);
@@ -458,10 +462,44 @@ mod tests {
             99,
         )
         .expect("valid");
-        assert!(matches!(
-            book.apply_delta(&bad_pu).unwrap(),
-            ApplyOutcome::Gap(_)
-        ));
+        match book.apply_delta(&bad_pu).unwrap() {
+            ApplyOutcome::Gap(gap) => {
+                assert_eq!(gap.expected_sequence, 100);
+                assert_eq!(gap.received_sequence, 99);
+                assert_eq!(gap.missing_count, 1);
+            }
+            other => panic!("expected Gap for pu mismatch, got {other:?}"),
+        }
+        assert!(book.is_invalidated());
+        assert!(!book.is_usable());
+    }
+
+    #[test]
+    fn apply_revalidates_deserialized_structs_before_mutating_state() {
+        let mut book = L2OrderBook::new(instrument());
+        let mut bad_snap = snapshot(100);
+        bad_snap.is_snapshot = false;
+        assert!(book.apply_snapshot(&bad_snap).is_err());
+        assert!(!book.is_usable());
+
+        bad_snap.is_snapshot = true;
+        bad_snap.bids[0].price = Price::new(dec("-5"));
+        assert!(book.apply_snapshot(&bad_snap).is_err());
+        assert!(!book.is_usable());
+
+        book.apply_snapshot(&snapshot(100)).expect("valid snapshot");
+        let mut bad_delta = delta(101, "60000.20", "1");
+        bad_delta.bids[0].quantity = Quantity::new(dec("-1"));
+        assert!(book.apply_delta(&bad_delta).is_err());
+        assert_eq!(book.last_update_id(), Some(100));
+        assert_eq!(book.best_bid().unwrap().0.to_string(), "60000.00");
+
+        // Extreme u64 baseline never panics on overflow arithmetic.
+        book.apply_snapshot(&snapshot(u64::MAX)).expect("max seq");
+        assert_eq!(
+            book.apply_delta(&delta(1, "60000.30", "1")).unwrap(),
+            ApplyOutcome::DuplicateOrStale
+        );
     }
 
     #[test]

@@ -1,0 +1,101 @@
+   Compiling proc-macro2 v1.0.113
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling autocfg v1.5.2
+   Compiling serde v1.0.230
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.158
+   Compiling crossbeam-utils v0.8.23
+   Compiling zerocopy v0.8.66
+   Compiling memchr v2.8.4
+   Compiling num-traits v0.2.19
+   Compiling itoa v1.0.19
+   Compiling crossbeam-epoch v0.9.21
+   Compiling thiserror v2.0.28
+   Compiling rust_decimal v1.43.0
+   Compiling core-foundation-sys v0.8.7
+   Compiling crossbeam-deque v0.8.8
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling iana-time-zone v0.1.65
+   Compiling cc v1.16.0
+   Compiling cfg-if v1.0.5
+   Compiling either v1.19.0
+   Compiling arrayvec v0.7.9
+   Compiling rayon-core v1.13.0
+   Compiling libc v0.2.192
+   Compiling syn v3.0.14
+   Compiling syn v2.0.119
+   Compiling ciborium-io v0.2.2
+   Compiling clap_lex v1.1.2
+   Compiling anstyle v1.0.15
+   Compiling regex-syntax v0.8.12
+   Compiling plotters-backend v0.3.7
+   Compiling clap_builder v4.6.10
+   Compiling itertools v0.13.0
+   Compiling plotters-svg v0.3.7
+   Compiling cast v0.3.0
+   Compiling same-file v1.0.6
+   Compiling tracing-core v0.1.37
+   Compiling pin-project-lite v0.2.19
+   Compiling walkdir v2.5.1
+   Compiling alloca v0.4.0
+   Compiling regex-automata v0.4.19
+   Compiling criterion-plot v0.8.2
+   Compiling page_size v0.6.0
+   Compiling rayon v1.12.0
+   Compiling plotters v0.3.7
+   Compiling clap v4.6.10
+   Compiling anes v0.1.6
+   Compiling oorandom v11.1.5
+   Compiling zerocopy-derive v0.8.66
+   Compiling regex v1.13.2
+   Compiling serde_derive v1.0.230
+   Compiling thiserror-impl v2.0.28
+   Compiling tracing-attributes v0.1.32
+   Compiling tracing v0.1.45
+   Compiling chrono v0.4.46
+   Compiling tinytemplate v1.2.1
+   Compiling quant-core v0.1.0 (/Users/wen/Code/crypto_quant_framework/rust/crates/quant-core)
+   Compiling half v2.7.1
+   Compiling quant-events v0.1.0 (/Users/wen/Code/crypto_quant_framework/rust/crates/quant-events)
+   Compiling ciborium-ll v0.2.2
+   Compiling ciborium v0.2.2
+   Compiling quant-orderbook v0.1.0 (/Users/wen/Code/crypto_quant_framework/rust/crates/quant-orderbook)
+   Compiling criterion v0.8.2
+    Finished `bench` profile [optimized] target(s) in 10.27s
+     Running unittests src/lib.rs (rust/target/release/build/quant-orderbook/f292489c9a4a2e19/out/quant_orderbook-f292489c9a4a2e19)
+
+running 6 tests
+test tests::apply_revalidates_deserialized_structs_before_mutating_state ... ignored
+test tests::delta_before_any_snapshot_requires_snapshot ... ignored
+test tests::duplicate_and_stale_deltas_are_ignored ... ignored
+test tests::prev_update_id_mismatch_emits_gap ... ignored
+test tests::sequence_gap_invalidates_book_and_blocks_signals_until_snapshot ... ignored
+test tests::snapshot_then_delta_updates_best_bid_and_mid ... ignored
+
+test result: ok. 0 passed; 0 failed; 6 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running benches/orderbook_bench.rs (rust/target/release/build/quant-orderbook/659b8044e01ee2b7/out/orderbook_bench-659b8044e01ee2b7)
+Gnuplot not found, using plotters backend
+Benchmarking l2_orderbook/apply_delta_4_levels
+Benchmarking l2_orderbook/apply_delta_4_levels: Warming up for 3.0000 s
+Benchmarking l2_orderbook/apply_delta_4_levels: Collecting 100 samples in estimated 5.1010 s (111k iterations)
+Benchmarking l2_orderbook/apply_delta_4_levels: Analyzing
+l2_orderbook/apply_delta_4_levels
+                        time:   [32.330 µs 32.350 µs 32.377 µs]
+Found 7 outliers among 100 measurements (7.00%)
+  2 (2.00%) high mild
+  5 (5.00%) high severe
+
+Benchmarking apply_snapshot_500_levels
+Benchmarking apply_snapshot_500_levels: Warming up for 3.0000 s
+Benchmarking apply_snapshot_500_levels: Collecting 100 samples in estimated 5.0356 s (56k iterations)
+Benchmarking apply_snapshot_500_levels: Analyzing
+apply_snapshot_500_levels
+                        time:   [87.034 µs 87.152 µs 87.292 µs]
+Found 7 outliers among 100 measurements (7.00%)
+  1 (1.00%) high mild
+  6 (6.00%) high severe
+

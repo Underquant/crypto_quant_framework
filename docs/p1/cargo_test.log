@@ -1,17 +1,17 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
      Running unittests src/lib.rs (rust/target/debug/build/quant-core/1c73b97b111be659/out/quant_core-1c73b97b111be659)
 
 running 17 tests
-test precision::tests::zero_step_is_a_noop ... ok
-test order::tests::happy_path_state_transitions ... ok
 test contract::tests::perp_requires_details_and_spot_rejects_them ... ok
-test precision::tests::round_down_up_half_up_match_python_rounding ... ok
-test precision::tests::min_max_bounds_are_enforced ... ok
 test contract::tests::placeholder_risk_source_defaults_to_placeholder ... ok
-test order::tests::illegal_transitions_are_typed_errors ... ok
-test decimal::tests::rejects_float_noise_strings ... ok
 test decimal::tests::exact_decimal_roundtrip_preserves_scale_and_value ... ok
+test order::tests::happy_path_state_transitions ... ok
 test precision::tests::exact_multiples_are_valid_and_unchanged ... ok
+test order::tests::illegal_transitions_are_typed_errors ... ok
+test precision::tests::min_max_bounds_are_enforced ... ok
+test precision::tests::zero_step_is_a_noop ... ok
+test decimal::tests::rejects_float_noise_strings ... ok
+test precision::tests::round_down_up_half_up_match_python_rounding ... ok
 test symbol::tests::canonical_matches_python_format ... ok
 test symbol::tests::canonical_roundtrip ... ok
 test symbol::tests::venue_validation_rejects_uppercase_and_empty ... ok
@@ -24,39 +24,48 @@ test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
      Running tests/golden_parity.rs (rust/target/debug/build/quant-core/f503842888ba7313/out/golden_parity-f503842888ba7313)
 
-running 10 tests
-test symbols_match_python_canonical_form ... ok
-test order_state_machine_matches_python_golden_transitions ... ok
-test timestamps_match_python_ms_and_rfc3339 ... ok
-test precision_rules_match_python_golden_values ... ok
-test contract_spec_enforces_spot_perpetual_invariant ... ok
+running 9 tests
 test event_timestamps_match_four_bases ... ok
-test order_fields_match_python_golden_field_by_field ... ok
+test symbols_match_python_canonical_form ... ok
+test timestamps_match_python_ms_and_rfc3339 ... ok
+test order_state_machine_matches_python_golden_transitions ... ok
 test precision_specs_match_python_golden_fields ... ok
+test precision_rules_match_python_golden_values ... ok
+test order_fields_match_python_golden_field_by_field ... ok
 test contract_specs_match_python_golden_field_by_field ... ok
-test market_events_match_python_golden_field_by_field ... ok
+test contract_spec_enforces_spot_perpetual_invariant ... ok
 
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src/lib.rs (rust/target/debug/build/quant-events/8d44a21ff2156b0f/out/quant_events-8d44a21ff2156b0f)
 
-running 3 tests
+running 4 tests
 test tests::delta_rejects_invalid_sequence_range ... ok
 test tests::snapshot_rejects_unsorted_or_zero_quantity_levels ... ok
+test tests::snapshot_and_delta_reject_non_positive_prices_and_snapshot_false ... ok
 test tests::envelope_json_roundtrip ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/golden_events.rs (rust/target/debug/build/quant-events/753e744602f24230/out/golden_events-753e744602f24230)
+
+running 2 tests
+test event_envelope_roundtrip_and_schema_validation ... ok
+test market_events_match_python_golden_field_by_field ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running unittests src/lib.rs (rust/target/debug/build/quant-orderbook/f2b9c2ef6f79e67c/out/quant_orderbook-f2b9c2ef6f79e67c)
 
-running 5 tests
+running 6 tests
 test tests::delta_before_any_snapshot_requires_snapshot ... ok
-test tests::prev_update_id_mismatch_emits_gap ... ok
 test tests::duplicate_and_stale_deltas_are_ignored ... ok
+test tests::apply_revalidates_deserialized_structs_before_mutating_state ... ok
 test tests::snapshot_then_delta_updates_best_bid_and_mid ... ok
+test tests::prev_update_id_mismatch_emits_gap ... ok
 test tests::sequence_gap_invalidates_book_and_blocks_signals_until_snapshot ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
    Doc-tests quant_core
 

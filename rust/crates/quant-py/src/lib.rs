@@ -10,9 +10,10 @@ use std::hash::{Hash, Hasher};
 
 use pyo3::basic::CompareOp;
 use pyo3::create_exception;
-use pyo3::exceptions::{PyArithmeticError, PyException, PyRuntimeError, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyArithmeticError, PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyFloat, PyString};
+use pyo3::sync::PyOnceLock;
+use pyo3::types::{PyDict, PyFloat, PyString, PyType};
 use rust_decimal::Decimal;
 use tracing::debug;
 
@@ -27,18 +28,6 @@ use quant_events::{
     OrderBookDelta, OrderBookLevel, OrderBookSnapshot, TickSide, TradeTick,
 };
 use quant_orderbook::{ApplyOutcome, L2OrderBook, SequenceOutcome, SequenceValidator};
-
-// Exception names mirror `exchange_interface/errors.py` so adapters and
-// strategies can `except` the exact same types across Python and Rust cores.
-create_exception!(crypto_quant_core, ExchangeError, PyException);
-create_exception!(crypto_quant_core, NetworkError, ExchangeError);
-create_exception!(crypto_quant_core, AuthenticationError, ExchangeError);
-create_exception!(crypto_quant_core, RateLimitError, ExchangeError);
-create_exception!(crypto_quant_core, InsufficientBalanceError, ExchangeError);
-create_exception!(crypto_quant_core, OrderNotFoundError, ExchangeError);
-create_exception!(crypto_quant_core, InvalidSymbolError, ExchangeError);
-create_exception!(crypto_quant_core, InvalidOrderParamsError, ExchangeError);
-create_exception!(crypto_quant_core, ExchangeTimeoutError, NetworkError);
 
 // Core invariant errors subclass the matching Python built-in so legacy
 // `except ValueError` handlers keep working while preserving typed variants.
@@ -57,51 +46,127 @@ create_exception!(
     UnsupportedSchemaVersionError,
     PyValueError
 );
-create_exception!(crypto_quant_core, InvalidOrderTransitionError, PyException);
-create_exception!(crypto_quant_core, SequenceGapError, ExchangeError);
-create_exception!(crypto_quant_core, SnapshotRequiredError, ExchangeError);
 create_exception!(crypto_quant_core, SerializationError, PyRuntimeError);
 create_exception!(crypto_quant_core, QuantArithmeticError, PyArithmeticError);
+
+/// Python exception classes shared with the existing codebase, so `except` on
+/// `exchange_interface.errors.*` and `core.order.InvalidOrderTransitionError`
+/// catches exceptions raised by Rust bindings.
+struct PythonErrors {
+    exchange_error: Py<PyType>,
+    network_error: Py<PyType>,
+    authentication_error: Py<PyType>,
+    rate_limit_error: Py<PyType>,
+    insufficient_balance_error: Py<PyType>,
+    order_not_found_error: Py<PyType>,
+    invalid_symbol_error: Py<PyType>,
+    invalid_order_params_error: Py<PyType>,
+    exchange_timeout_error: Py<PyType>,
+    invalid_order_transition_error: Py<PyType>,
+    sequence_gap_error: Py<PyType>,
+    snapshot_required_error: Py<PyType>,
+}
+
+impl PythonErrors {
+    fn load(py: Python<'_>) -> PyResult<Self> {
+        fn class_attr(module: &Bound<'_, PyModule>, name: &str) -> PyResult<Py<PyType>> {
+            Ok(module.getattr(name)?.extract::<Py<PyType>>()?)
+        }
+
+        let exchange = py.import("exchange_interface.errors")?;
+        let order = py.import("core.order")?;
+        let exchange_error = class_attr(&exchange, "ExchangeError")?;
+
+        let custom_subclass = |name: &str| -> PyResult<Py<PyType>> {
+            let cls = py
+                .import("types")?
+                .getattr("new_class")?
+                .call1((name, (exchange_error.bind(py).clone(),)))?;
+            cls.setattr("__module__", "crypto_quant_core")?;
+            Ok(cls.extract::<Py<PyType>>()?)
+        };
+
+        Ok(Self {
+            network_error: class_attr(&exchange, "NetworkError")?,
+            authentication_error: class_attr(&exchange, "AuthenticationError")?,
+            rate_limit_error: class_attr(&exchange, "RateLimitError")?,
+            insufficient_balance_error: class_attr(&exchange, "InsufficientBalanceError")?,
+            order_not_found_error: class_attr(&exchange, "OrderNotFoundError")?,
+            invalid_symbol_error: class_attr(&exchange, "InvalidSymbolError")?,
+            invalid_order_params_error: class_attr(&exchange, "InvalidOrderParamsError")?,
+            exchange_timeout_error: class_attr(&exchange, "ExchangeTimeoutError")?,
+            invalid_order_transition_error: class_attr(&order, "InvalidOrderTransitionError")?,
+            sequence_gap_error: custom_subclass("SequenceGapError")?,
+            snapshot_required_error: custom_subclass("SnapshotRequiredError")?,
+            exchange_error,
+        })
+    }
+
+    fn add_to_module(&self, py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
+        let entries: [(&str, &Py<PyType>); 12] = [
+            ("ExchangeError", &self.exchange_error),
+            ("NetworkError", &self.network_error),
+            ("AuthenticationError", &self.authentication_error),
+            ("RateLimitError", &self.rate_limit_error),
+            ("InsufficientBalanceError", &self.insufficient_balance_error),
+            ("OrderNotFoundError", &self.order_not_found_error),
+            ("InvalidSymbolError", &self.invalid_symbol_error),
+            ("InvalidOrderParamsError", &self.invalid_order_params_error),
+            ("ExchangeTimeoutError", &self.exchange_timeout_error),
+            (
+                "InvalidOrderTransitionError",
+                &self.invalid_order_transition_error,
+            ),
+            ("SequenceGapError", &self.sequence_gap_error),
+            ("SnapshotRequiredError", &self.snapshot_required_error),
+        ];
+        for (name, cls) in entries {
+            m.add(name, cls.bind(py).clone())?;
+        }
+        Ok(())
+    }
+}
+
+static PYTHON_ERRORS: PyOnceLock<PythonErrors> = PyOnceLock::new();
+
+fn from_python_exception(pick: fn(&PythonErrors) -> &Py<PyType>, msg: String) -> PyErr {
+    Python::attach(
+        |py| match PYTHON_ERRORS.get_or_try_init(py, || PythonErrors::load(py)) {
+            Ok(errors) => PyErr::from_type(pick(errors).bind(py).clone(), (msg,)),
+            Err(load_err) => load_err,
+        },
+    )
+}
 
 fn to_py_err(err: QuantError) -> PyErr {
     let msg = err.to_string();
     match err {
         QuantError::InvalidSymbol(_) | QuantError::InvalidVenue(_) => {
-            InvalidSymbolError::new_err(msg)
+            from_python_exception(|e| &e.invalid_symbol_error, msg)
         }
         QuantError::InvalidDecimal(_) => InvalidDecimalError::new_err(msg),
         QuantError::InvalidPrecision(_) => InvalidPrecisionError::new_err(msg),
         QuantError::InvalidTimestamp(_) => InvalidTimestampError::new_err(msg),
         QuantError::SubMillisecondPrecision(_) => SubMillisecondPrecisionError::new_err(msg),
         QuantError::InvalidContractSpec(_) => InvalidContractSpecError::new_err(msg),
-        QuantError::InvalidOrderTransition { .. } => InvalidOrderTransitionError::new_err(msg),
-        QuantError::InvalidOrder(_) => InvalidOrderParamsError::new_err(msg),
+        QuantError::InvalidOrderTransition { .. } => {
+            from_python_exception(|e| &e.invalid_order_transition_error, msg)
+        }
+        QuantError::InvalidOrder(_) => {
+            from_python_exception(|e| &e.invalid_order_params_error, msg)
+        }
         QuantError::InvalidEvent(_) => InvalidEventError::new_err(msg),
         QuantError::UnsupportedSchemaVersion(_) => UnsupportedSchemaVersionError::new_err(msg),
-        QuantError::SequenceGap { .. } => SequenceGapError::new_err(msg),
-        QuantError::SnapshotRequired => SnapshotRequiredError::new_err(msg),
+        QuantError::SequenceGap { .. } => from_python_exception(|e| &e.sequence_gap_error, msg),
+        QuantError::SnapshotRequired => from_python_exception(|e| &e.snapshot_required_error, msg),
         QuantError::Serialization(_) => SerializationError::new_err(msg),
         QuantError::Arithmetic(_) => QuantArithmeticError::new_err(msg),
     }
 }
 
-/// Relax `VenueId` case validation at the Python boundary only.
-///
-/// `quant-core::VenueId::new` requires lowercase ids, while Python's
-/// `core.symbol.Symbol.exchange` may be uppercase (e.g. `BINANCE`) and must
-/// round-trip without losing its spelling. `VenueId` derives transparent
-/// `Deserialize`, so a validated string can be wrapped without weakening the
-/// Rust core invariant.
+/// Allow uppercase exchange labels from Python `Symbol` while rejecting delimiters.
 fn venue_from_python(exchange: &str) -> PyResult<VenueId> {
-    if exchange.is_empty()
-        || exchange
-            .chars()
-            .any(|c| c == ':' || c == '/' || c.is_control())
-    {
-        return Err(to_py_err(QuantError::InvalidVenue(exchange.to_owned())));
-    }
-    serde_json::from_value(serde_json::Value::String(exchange.to_owned()))
-        .map_err(|e| to_py_err(QuantError::InvalidVenue(format!("{exchange}: {e}"))))
+    VenueId::from_boundary(exchange.to_owned()).map_err(to_py_err)
 }
 
 fn get_attr_or_item<'py>(obj: &Bound<'py, PyAny>, name: &str) -> PyResult<Bound<'py, PyAny>> {
@@ -907,18 +972,17 @@ pub struct PyOrder {
 
 #[pymethods]
 impl PyOrder {
-    /// Symmetric constructor for all 15 `core.order.Order` fields.
+    /// Symmetric constructor for all 15 `core.order.Order` fields in identical order.
     ///
     /// Defaults mirror `core/order.py`: `GTC`, `reduce_only=False`, `NEW`,
     /// `filled_quantity=0`, `created_at=now`, `updated_at=created_at`.
     #[new]
     #[pyo3(signature = (
         client_order_id, symbol, side, order_type, quantity,
-        price=None, created_at=None,
-        time_in_force=None, reduce_only=false,
+        price=None, time_in_force=None, reduce_only=false,
         exchange_order_id=None, status=None,
         filled_quantity=None, average_fill_price=None,
-        updated_at=None, rejection_reason=None,
+        created_at=None, updated_at=None, rejection_reason=None,
     ))]
     #[allow(clippy::too_many_arguments)]
     fn new(
@@ -928,13 +992,13 @@ impl PyOrder {
         order_type: PyOrderType,
         quantity: &Bound<'_, PyAny>,
         price: Option<&Bound<'_, PyAny>>,
-        created_at: Option<PyTimestampNs>,
         time_in_force: Option<PyTimeInForce>,
         reduce_only: bool,
         exchange_order_id: Option<String>,
         status: Option<PyOrderStatus>,
         filled_quantity: Option<&Bound<'_, PyAny>>,
         average_fill_price: Option<&Bound<'_, PyAny>>,
+        created_at: Option<PyTimestampNs>,
         updated_at: Option<PyTimestampNs>,
         rejection_reason: Option<String>,
     ) -> PyResult<Self> {
@@ -1206,6 +1270,7 @@ impl PyOrderBookSnapshot {
     fn from_json(value: &str) -> PyResult<Self> {
         let inner: OrderBookSnapshot = serde_json::from_str(value)
             .map_err(|e| to_py_err(QuantError::Serialization(e.to_string())))?;
+        inner.validate().map_err(to_py_err)?;
         Ok(Self { inner })
     }
 }
@@ -1219,7 +1284,8 @@ pub struct PyOrderBookDelta {
 #[pymethods]
 impl PyOrderBookDelta {
     #[new]
-    #[pyo3(signature = (symbol, timestamp, bids, asks, first_update_id, last_update_id, prev_update_id=0))]
+    #[pyo3(signature = (symbol, timestamp, bids, asks, first_update_id, last_update_id, prev_update_id=0, purge=false))]
+    #[allow(clippy::too_many_arguments)]
     fn new(
         symbol: PyInstrumentId,
         timestamp: PyEventTimestamps,
@@ -1228,6 +1294,7 @@ impl PyOrderBookDelta {
         first_update_id: u64,
         last_update_id: u64,
         prev_update_id: u64,
+        purge: bool,
     ) -> PyResult<Self> {
         Ok(Self {
             inner: OrderBookDelta::new(
@@ -1239,7 +1306,8 @@ impl PyOrderBookDelta {
                 last_update_id,
                 prev_update_id,
             )
-            .map_err(to_py_err)?,
+            .map_err(to_py_err)?
+            .with_purge(purge),
         })
     }
 
@@ -1308,6 +1376,7 @@ impl PyOrderBookDelta {
     fn from_json(value: &str) -> PyResult<Self> {
         let inner: OrderBookDelta = serde_json::from_str(value)
             .map_err(|e| to_py_err(QuantError::Serialization(e.to_string())))?;
+        inner.validate().map_err(to_py_err)?;
         Ok(Self { inner })
     }
 }
@@ -1384,6 +1453,8 @@ impl PyTradeTick {
     fn from_json(value: &str) -> PyResult<Self> {
         let inner: TradeTick = serde_json::from_str(value)
             .map_err(|e| to_py_err(QuantError::Serialization(e.to_string())))?;
+        inner.symbol.validate().map_err(to_py_err)?;
+        inner.timestamp.validate().map_err(to_py_err)?;
         Ok(Self { inner })
     }
 }
@@ -1397,7 +1468,7 @@ pub struct PyFundingEvent {
 #[pymethods]
 impl PyFundingEvent {
     #[new]
-    #[pyo3(signature = (symbol, timestamp, funding_rate, is_settled=false, next_funding_time=None))]
+    #[pyo3(signature = (symbol, timestamp, funding_rate, is_settled=true, next_funding_time=None))]
     fn new(
         symbol: PyInstrumentId,
         timestamp: PyEventTimestamps,
@@ -1453,6 +1524,8 @@ impl PyFundingEvent {
     fn from_json(value: &str) -> PyResult<Self> {
         let inner: FundingEvent = serde_json::from_str(value)
             .map_err(|e| to_py_err(QuantError::Serialization(e.to_string())))?;
+        inner.symbol.validate().map_err(to_py_err)?;
+        inner.timestamp.validate().map_err(to_py_err)?;
         Ok(Self { inner })
     }
 }
@@ -1468,7 +1541,7 @@ impl PyCandle {
     #[new]
     #[pyo3(signature = (
         symbol, open_time, close_time, interval, open, high, low, close, volume,
-        quote_volume=None, trade_count=None, is_closed=false,
+        quote_volume=None, trade_count=None, is_closed=true,
     ))]
     #[allow(clippy::too_many_arguments)]
     fn new(
@@ -1579,6 +1652,12 @@ impl PyCandle {
     fn from_json(value: &str) -> PyResult<Self> {
         let inner: Candle = serde_json::from_str(value)
             .map_err(|e| to_py_err(QuantError::Serialization(e.to_string())))?;
+        inner.symbol.validate().map_err(to_py_err)?;
+        if inner.open_time > inner.close_time {
+            return Err(to_py_err(QuantError::InvalidEvent(
+                "candle open_time must not exceed close_time".into(),
+            )));
+        }
         Ok(Self { inner })
     }
 }
@@ -1642,6 +1721,10 @@ impl PyConnectionStateEvent {
     fn from_json(value: &str) -> PyResult<Self> {
         let inner: ConnectionStateEvent = serde_json::from_str(value)
             .map_err(|e| to_py_err(QuantError::Serialization(e.to_string())))?;
+        if let Some(symbol) = &inner.symbol {
+            symbol.validate().map_err(to_py_err)?;
+        }
+        inner.timestamp.validate().map_err(to_py_err)?;
         Ok(Self { inner })
     }
 }
@@ -1868,20 +1951,16 @@ fn init_logging(level: &str) -> PyResult<()> {
 
 #[pymodule]
 fn crypto_quant_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    let py = m.py();
+    PYTHON_ERRORS
+        .get_or_try_init(py, || PythonErrors::load(py))?
+        .add_to_module(py, m)?;
+
     macro_rules! add_exception {
         ($name:ident) => {
-            m.add(stringify!($name), m.py().get_type::<$name>())?;
+            m.add(stringify!($name), py.get_type::<$name>())?;
         };
     }
-    add_exception!(ExchangeError);
-    add_exception!(NetworkError);
-    add_exception!(AuthenticationError);
-    add_exception!(RateLimitError);
-    add_exception!(InsufficientBalanceError);
-    add_exception!(OrderNotFoundError);
-    add_exception!(InvalidSymbolError);
-    add_exception!(InvalidOrderParamsError);
-    add_exception!(ExchangeTimeoutError);
     add_exception!(InvalidDecimalError);
     add_exception!(InvalidPrecisionError);
     add_exception!(InvalidTimestampError);
@@ -1889,9 +1968,6 @@ fn crypto_quant_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     add_exception!(InvalidContractSpecError);
     add_exception!(InvalidEventError);
     add_exception!(UnsupportedSchemaVersionError);
-    add_exception!(InvalidOrderTransitionError);
-    add_exception!(SequenceGapError);
-    add_exception!(SnapshotRequiredError);
     add_exception!(SerializationError);
     add_exception!(QuantArithmeticError);
     m.add_function(wrap_pyfunction!(schema_version, m)?)?;

@@ -26,6 +26,23 @@ impl VenueId {
         Ok(Self(value))
     }
 
+    /// Construct a venue id at a language boundary where case is preserved.
+    ///
+    /// Unlike [`VenueId::new`], uppercase ASCII letters are allowed (for
+    /// example Python `Symbol(exchange="BINANCE")`), but empty strings,
+    /// `:`/`/` delimiters and control characters are still rejected.
+    pub fn from_boundary(value: impl Into<String>) -> Result<Self> {
+        let value = value.into();
+        if value.is_empty()
+            || value
+                .chars()
+                .any(|c| c == ':' || c == '/' || c.is_control())
+        {
+            return Err(QuantError::InvalidVenue(value));
+        }
+        Ok(Self(value))
+    }
+
     /// Borrow the venue id string.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -122,6 +139,17 @@ impl InstrumentId {
         })
     }
 
+    /// Re-validate fields after unchecked struct construction or deserialization.
+    pub fn validate(&self) -> Result<()> {
+        VenueId::from_boundary(self.venue.as_str().to_owned())?;
+        if self.base.is_empty() || self.quote.is_empty() || self.native_symbol.is_empty() {
+            return Err(QuantError::InvalidSymbol(
+                "base, quote and native_symbol must be non-empty".into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// Stable human-readable key, e.g. `binance:BTC/USDT:LINEAR_PERPETUAL`.
     #[must_use]
     pub fn canonical(&self) -> String {
@@ -141,7 +169,12 @@ impl fmt::Display for InstrumentId {
 impl FromStr for InstrumentId {
     type Err = QuantError;
 
-    /// Parse a canonical `venue:BASE/QUOTE:MARKET_TYPE` string.
+    /// Parse a canonical `venue:BASE/QUOTE:MARKET_TYPE` string (strict lowercase venue).
+    ///
+    /// A canonical key does not encode the exchange-native spelling, so
+    /// `native_symbol` is synthesized as `{base}{quote}`. Values with a
+    /// non-default native symbol (e.g. `BTC-USD-PERP`) must use `InstrumentId::new`
+    /// or serde to preserve `native_symbol` losslessly.
     fn from_str(value: &str) -> Result<Self> {
         let (venue, rest) = value
             .split_once(':')

@@ -27,14 +27,20 @@ Later phases add `quant-binance`, `quant-hyperliquid`, `quant-ipc`,
 2. **No ms/ns confusion.** Python `core.timestamp.Timestamp` is epoch
    milliseconds. `TimestampNs` widens ms to ns exactly (`x 1_000_000`), and
    `epoch_ms()` refuses sub-millisecond values instead of truncating.
-3. **Four time bases.** Every event keeps `exchange_ts_ns`, `receive_ts_ns`,
-   `processing_ts_ns`, and process-relative `monotonic_ns` separate.
+3. **Four time bases.** `EventEnvelope` and timestamped event payloads keep
+   `exchange_ts_ns`, `receive_ts_ns`, `processing_ts_ns`, and process-relative
+   `monotonic_ns` separate; `Candle` also carries domain `open_time`/`close_time`
+   and `GapEvent` carries `detected_at` (envelope timestamps hold the four bases
+   when wrapped for IPC).
 4. **Gap safety.** On any sequence gap (`U > last + 1`, bad `pu`, or missing
    baseline snapshot), `L2OrderBook` emits a `GapEvent` and invalidates itself.
    `is_usable()` becomes `false`, `mid_price()`/`spread()` return `None`, and
    deltas are rejected until a fresh snapshot restores a known sequence.
 5. **Placeholder provenance.** `RiskParamSource` marks placeholder risk
    parameters explicitly so they cannot be mistaken for venue-verified values.
+6. **Validated mutation boundaries.** `OrderBookSnapshot`, `OrderBookDelta`,
+   `MarketEvent`, and `EventEnvelope` expose `validate()`; `L2OrderBook` and the
+   PyO3 `from_json` constructors run validation before mutating state.
 
 ## Build and test
 

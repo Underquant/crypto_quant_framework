@@ -134,15 +134,16 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 
 - 分支：`feature/rust-quant-engine`（不推送 `main`）
 - 工具链：`rustc 1.101.0 (4fe83d837 2026-12-22)` / `cargo 1.101.0`，host `aarch64-apple-darwin`；`cargo-audit 0.23.0`；Python 3.12.13
-- 源码规模：Rust 4 crate 约 5,800 LOC + 跨语言 golden fixtures 与 15 项 PyO3 一致性测试
+- 源码规模：Rust 4 crate 共 5,472 LOC（含测试与 bench）+ 跨语言 golden fixtures 与 18 项 Python 侧 Rust/PyO3 一致性测试（无跳过项）
+- 评审记录：初版提交 `7863e1f` 经独立 review 发现问题并完成修复后复测，详见 `docs/P1_REVIEW.md`（下表为评审修复后的复测实测值）
 
 | 门禁 | 实测结果 |
 | --- | --- |
 | `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` | 通过 |
 | `cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings` | 通过，0 错误 0 警告 |
-| `cargo test --manifest-path rust/Cargo.toml --workspace` | 35 passed, 0 failed（含 10 项 golden parity） |
-| `cargo audit --file rust/Cargo.lock` | 0 漏洞，1 条允许告警（`chrono 0.4.46` unmaintained，RUSTSEC-2026-0543，无修复版本） |
-| `uv sync --extra dev` + `uv run pytest tests/ -v` | **628 passed, 8 deselected, 1 warning**（P0 基线 613 + 15 项 Rust/Python 一致性） |
+| `cargo test --manifest-path rust/Cargo.toml --workspace` | 38 passed, 0 failed（17 core 单测 + 9 core golden + 4 events 单测 + 2 events 真实类型集成测试 + 6 orderbook 单测） |
+| `cargo audit --file rust/Cargo.lock` | 0 漏洞，1 条允许告警（`chrono 0.4.46` unmaintained，RUSTSEC-2026-0543，无修复版本，退出码 0） |
+| `uv sync --extra dev` + `uv run pytest tests/ -v` | **631 passed, 8 deselected, 1 warning**（P0 基线 613 + 18 项 Python/PyO3 一致性测试） |
 | `uv run mypy .` | 883 errors in 94 files（与 P0 基线持平，新增文件 0 错误） |
 | `uv run mypy --strict stubs/crypto_quant_core.pyi scripts/generate_p1_golden_fixtures.py tests/test_rust_core_parity.py` | 通过 |
 | `uv run ruff check <新增 Python 文件>` | All checks passed |
@@ -151,5 +152,5 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 
 1. `crypto_quant_core` 通过 `rust/crates/quant-py/pyproject.toml` + 根 `[tool.uv.sources]` 纳入 `uv.lock`，使 `uv sync`/`uv run` 不会卸载 PyO3 扩展；CI 中 `maturin develop` 后使用 `uv run --no-sync`。
 2. `PyEventTimestamps` 构造即 `validate()`（fail-fast），拒绝非正时基；`TimestampNs` 保持 ms→ns 精确放大与 sub-ms 显式保护。
-3. 错误映射对齐 `exchange_interface/errors.py` 异常体系；`PyOrder` 15 字段构造/getter 完整；`PyInstrumentId` 与 Python `Symbol` 双向无损转换。
-4. `Decimal::is_sign_positive()` 对 `0` 返回 true 的坑已在 `quant-events` 快照校验与 `quant-orderbook` 快照替换中显式排除零数量。
+3. 错误映射直接复用 `exchange_interface/errors.py` 的真实异常类与 `core.order.InvalidOrderTransitionError`（评审修复，确保 `except` 同一性）；`PyOrder` 15 字段按 Python 同序构造/getter；`PyInstrumentId` 与 Python `Symbol` 双向无损转换。
+4. `Decimal::is_sign_positive()` 对 `0` 返回 true 的坑已在价格/数量正数校验中通过 `Price::is_positive()`/`Quantity::is_positive()`（均排除零值）规避；PyO3 `from_json`、`L2OrderBook` apply 与 `EventEnvelope::validate` 都会执行领域 `validate()`。

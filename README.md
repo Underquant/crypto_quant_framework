@@ -2,8 +2,8 @@
 
 An exchange-agnostic crypto quant trading and research framework, currently
 being upgraded incrementally from Python to a **Rust + Python hybrid
-architecture** (see `docs/RUST_MIGRATION_PLAN.md`; P0 audit complete, P1 in
-progress on `feature/rust-quant-engine`).
+architecture** (see `docs/RUST_MIGRATION_PLAN.md`; P0 audit complete, P1 complete
+and reviewed on `feature/rust-quant-engine`, see `docs/P1_REVIEW.md`).
 
 The repository contains real implementations of unified `core/` data models,
 exchange-agnostic interfaces, a mock adapter with fault injection, Binance /
@@ -340,7 +340,7 @@ make test / make lint / make typecheck
 
 ### GitHub Actions
 
-`.github/workflows/ci.yml`：Python 3.11/3.12 矩阵，pip 缓存，安装 `.[dev]`；ruff 与 mypy 为非阻塞（`continue-on-error`，此前未强制执行）；`pytest -q -m "not live"` 带覆盖率，`coverage.xml` 与 `junit.xml` 作为构件上传。
+`.github/workflows/ci.yml`：`python` job 覆盖 Python 3.11/3.12（`uv sync --extra dev --frozen` 后经 maturin 构建本地 `crypto_quant_core`，`maturin develop` 后跑 `pytest` 含跨语言一致性测试；存量全量 ruff/mypy 非阻塞，P1 新增 Python 文件强制 `mypy --strict`）；`rust-arm64` job 在 `macos-14` 跑 fmt、clippy `-D warnings`、cargo test、cargo audit 与 Python 一致性测试。
 
 ## 全自动交易与模拟盘
 
