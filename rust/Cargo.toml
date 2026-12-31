@@ -7,8 +7,10 @@ members = [
     "crates/quant-gateway",
     "crates/quant-binance",
     "crates/quant-hyperliquid",
+    "crates/quant-ipc",
     "crates/quant-py",
     "apps/market-gateway",
+    "apps/ipc-bench",
 ]
 
 [workspace.package]
@@ -25,9 +27,14 @@ quant-orderbook = { path = "crates/quant-orderbook" }
 quant-gateway = { path = "crates/quant-gateway" }
 quant-binance = { path = "crates/quant-binance" }
 quant-hyperliquid = { path = "crates/quant-hyperliquid" }
+quant-ipc = { path = "crates/quant-ipc" }
 
 chrono = { version = "0.4", features = ["serde"] }
 criterion = { version = "0.8", features = ["html_reports"] }
+iceoryx2 = { version = "0.11", default-features = false, features = ["std"] }
+memory-stats = "1"
+rmp-serde = "1"
+rtrb = "0.4"
 clap = { version = "4.6", features = ["derive"] }
 futures-util = "0.3"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }

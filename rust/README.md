@@ -1,11 +1,11 @@
-# Rust Quant Engine (P1 + P2)
+# Rust Quant Engine (P1 + P2 + P3)
 
 Incremental Rust core for `crypto_quant_framework`. This workspace does **not**
 replace any Python module; it exposes a compiled extension `crypto_quant_core`
 through PyO3 so the Python research/control layer can share exact numeric and
 event-book primitives with future high-performance Rust pipelines.
 
-## Workspace layout (P1)
+## Workspace layout (P1 + P2 + P3)
 
 | Crate | Responsibility |
 | --- | --- |
@@ -17,8 +17,10 @@ event-book primitives with future high-performance Rust pipelines.
 | `quant-binance` (P2) | Binance USD-M Futures **public** market data: `exchangeInfo` symbol index, REST depth snapshot + weight accounting, WS depth/trade/aggTrade/bookTicker/markPrice parsing, `U`/`u`/`pu` synchroniser with gap recovery and resnapshot, reconnect, Criterion bench |
 | `quant-hyperliquid` (P2) | Hyperliquid **public** market data: `/info` metadata, WS `l2Book` full-snapshot replacement, `trades`, `activeAssetCtx`, subscribe envelope, ping/pong heartbeat, error-frame reconnect/resubscribe, REST `/info` client, HIP-3 naming TODO, Criterion bench |
 | `apps/market-gateway` (P2) | CLI for public market data (live or fixture replay), JSON summary to stdout, logs to stderr; static audit test proves no credentials/signing/trading endpoints |
+| `quant-ipc` (P3) | IPC transport layer: 28-byte wire frame + MessagePack `EventEnvelope` codec, `Transport`/`TransportPublisher`/`TransportSubscriber` traits, in-process SPSC ring (`rtrb`), cross-process shared memory (`iceoryx2 0.11`), UDS fallback, explicit drop/gap accounting, `SignalGate` for gap/connection/transport-gap signal suppression, `TransportMetrics`, Criterion benchmarks, integration tests |
+| `apps/ipc-bench` (P3) | Benchmark CLI for `ring`/`shm`/`uds`: two-process orchestration, JSON reports with throughput, P50/P95/P99/P99.9 latency, RSS, drops/gaps; double-process integration tests |
 
-Later phases add `quant-ipc`, `quant-storage`, `quant-features`,
+Later phases add `quant-storage`, `quant-features`,
 `quant-backtest`, `quant-oms`, `quant-ems`, `quant-risk`, `quant-metrics`, and
 further apps — see `docs/RUST_MIGRATION_PLAN.md`.
 
@@ -89,6 +91,52 @@ cargo run --manifest-path rust/Cargo.toml -p market-gateway -- \
   --venue hyperliquid --symbols BTC --duration-secs 30
 ```
 
+## P3 IPC transport (`quant-ipc` + `ipc-bench`)
+
+Scope is **local IPC only**: no network sockets, no credentials, no trading paths.
+See `docs/p3/DESIGN.md` for the wire format, semantics and limitations, and
+`docs/p3/BENCH.md` for recorded measurements.
+
+- **Three backends behind one trait**: `RingTransport` (in-process bounded SPSC,
+  zero-copy move, `bytes_* = 0`), `ShmTransport` (`iceoryx2 0.11`
+  `publish_subscribe::<[u8]>`, one publisher/one subscriber, subscriber must be
+  created first), `UdsTransport` (Unix domain socket fallback: subscriber
+  `bind`s, publisher `connect`s, single connection, `flush()` before exit).
+- **Wire frame**: 28-byte little-endian header (`QIPC`, version 1, kind,
+  transport sequence starting at 1, send Unix-ns, payload length) + MessagePack
+  `EventEnvelope` (`rmp-serde`; postcard is unsupported because
+  `rust_decimal::Decimal` requires `deserialize_any`). Encode and decode both
+  call `EventEnvelope::validate()`.
+- **No silent drops**: a queue-full publish returns
+  `Ok(PublishOutcome::Dropped(DropReason::QueueFull))` after consuming its
+  transport sequence; the producer increments `dropped`; the consumer's
+  `SequenceTracker` reports `missing_before > 0` and accumulates
+  `transport_gaps`/`missing_events` on the next delivered frame. Validation or
+  encoding failures return `Err` without consuming a sequence number.
+- **`SignalGate`**: consumer-side state machine that suppresses signals per
+  symbol on `GapEvent` until a snapshot (`is_snapshot = true`) restores it, on
+  `ConnectionStateEvent` (global or per symbol), and globally on observed
+  transport gaps until the caller explicitly confirms resync via
+  `resume_after_resync()`. `SignalGateConfig::strict()` adds fail-closed
+  behaviour before the first `Connected`.
+
+```bash
+# In-process ring
+cargo run --release --manifest-path rust/Cargo.toml -p ipc-bench -- \
+  run --transport ring --payload trade --events 100000 --capacity 1024 --max-frame-bytes 65536
+
+# Cross-process shared memory (spawns consumer then producer)
+cargo run --release --manifest-path rust/Cargo.toml -p ipc-bench -- \
+  run --transport shm --payload trade --events 20000 --capacity 1024 --max-frame-bytes 65536
+
+# Cross-process UDS fallback
+cargo run --release --manifest-path rust/Cargo.toml -p ipc-bench -- \
+  run --transport uds --payload trade --events 20000 --capacity 32768 --max-frame-bytes 65536
+
+# Criterion benches (ring roundtrip, codec, SignalGate)
+cargo bench --manifest-path rust/Cargo.toml -p quant-ipc --bench ipc_bench
+```
+
 ## Build and test
 
 ```bash
@@ -100,6 +148,7 @@ cargo audit --file rust/Cargo.lock
 
 # Real Criterion measurements (writes target/criterion/)
 cargo bench --manifest-path rust/Cargo.toml -p quant-orderbook
+cargo bench --manifest-path rust/Cargo.toml -p quant-ipc --bench ipc_bench
 
 # Python extension and cross-language parity
 uv sync --extra dev
@@ -148,4 +197,8 @@ assert rule.round_down(Decimal("1.239")) == "1.23"
 ## Safety scope
 
 P1 is offline infrastructure only: no exchange network connections, no order
-submission, no credentials, and no live trading paths.
+submission, no credentials, and no live trading paths. P2 adds **public market
+data only** (no API keys, signing, or order endpoints; enforced by
+`apps/market-gateway/tests/public_only_audit.rs`). P3 adds **local IPC only**
+(ring/shared memory/Unix domain sockets; no network sockets, no credentials, no
+trading paths). Real trading remains out of scope for all phases.

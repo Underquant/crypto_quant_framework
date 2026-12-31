@@ -2,7 +2,7 @@
 
 > 本文件是 Phase 0 交付的迁移规划，基于 `c282d335ad82968293d2a4a1c90088645ea9cf58` 的实测审计结果。
 > 方案原则：**渐进式替换、双语言兼容、禁止推倒重写、默认仅公开行情/历史回放/模拟交易**。
-> 当前状态：**P0 已完成；P1、P2 已在 `feature/rust-quant-engine` 分支完成并通过全套质量门禁（实测记录见 §9）**。
+> 当前状态：**P0 已完成；P1、P2、P3 已在 `feature/rust-quant-engine` 分支完成并通过全套质量门禁（实测记录见 §9）**。
 
 ## 1. 迁移目标与边界
 
@@ -84,7 +84,7 @@ Python 构建集成：使用 `maturin develop` 本地编译 Arm64 扩展，模�
 | **P0 代码审计** | 三份审计文档 + 真实基线日志 | Git commit 记录；pytest 613 passed；mypy/ruff 基线如实披露 | **已完成** |
 | **P1 Rust 核心基础设施** | `rust/` workspace：`quant-core`/`quant-events`/`quant-orderbook`/`quant-py`；PyO3 映射 `core/` | `cargo fmt --check`、`cargo clippy -D warnings`、`cargo test`、`cargo audit`、`uv run pytest tests/ -v`、跨语言一致性测试通过 | **已完成**（见 §9） |
 | **P2 交易所行情网关** | Rust Tokio 网关；Binance REST snapshot + WS delta + U/u/pu 校验 + Gap 恢复；Hyperliquid L2 snapshot replacement + heartbeat + HIP-3 映射预研；有界队列、指数退避、断连失效事件 | 官方接口文档核查记录；录制 fixture 回放单测；重连/缺口/限速集成测试；仅公开行情 | 已完成（见 §9.2；需用户确认/后续事项见 `docs/p2/TODO.md`） |
-| **P3 共享内存 IPC** | Transport trait；进程内 SPSC ring；跨进程共享内存；UDS fallback；Gap Event 与信号抑制 | 双进程集成测试；Criterion 真实吞吐/P50/P95/P99/P99.9/内存/丢事件报告；macOS ARM64 验证 | 待开始 |
+| **P3 共享内存 IPC** | Transport trait；进程内 SPSC ring；跨进程共享内存；UDS fallback；Gap Event 与信号抑制 | 双进程集成测试；Criterion 真实吞吐/P50/P95/P99/P99.9/内存/丢事件报告；macOS ARM64 验证 | 已完成（见 §9.3；设计与基准见 `docs/p3/DESIGN.md`、`docs/p3/BENCH.md`，待确认事项见 `docs/p3/TODO.md`） |
 | **P4 数据底座** | Arrow/Parquet 标准化落盘与 schema evolution；原始/标准化分离；DuckDB 查询；venue/market_type/symbol/date/hour 分区 | 完整性、去重、回放一致性与 DuckDB 查询测试；至少覆盖 snapshot/delta/trade/funding/OI/liq/metadata/connection_state | 待开始 |
 | **P5 订单流特征** | `quant-features` 增量 OFI/Multi-Level OFI/OBI/Microprice/CVD/Trade Imbalance/Spread/Depth Imbalance/Realized Vol/Slope/Liquidity Withdrawal/Cross-Venue Lead-Lag/Funding Z-score/OI Delta；100ms–15min 周期 | 离线批处理与在线增量结果一致；无 look-ahead 测试；PyO3 绑定 | 待开始 |
 | **P6 事件驱动回测** | `quant-backtest`：确定性时钟、延迟/费用/队列位置/部分成交/拒单/滑点/资金费率/保证金/仓位与 PnL；跨所事件对齐与双腿延迟；与 Python `backtest/` 对照 | 可重复回放哈希一致；与 Python 基线差异可解释；PnL/风险指标完整；不宣称策略盈利能力 | 待开始 |
@@ -127,6 +127,7 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 
 - 若 P2 的 Binance U/u/pu 序列校验无法在真实公开行情录制数据上稳定通过，暂停进入 P3，先修复数据链路。
 - 若 P3 `iceoryx2` 在 macOS ARM64 上的跨进程共享内存行为或兼容性不满足要求，按方案降级到 UDS fallback，不得静默丢事件。
+  - 结论（P3 收口）：`iceoryx2 0.11` 在 macOS 26.5.2 ARM64 上双进程 `publish_subscribe::<[u8]>` 实测通过（往返、满缓冲丢弃可观测、配置不匹配拒绝、坏帧跳过），未触发降级；UDS fallback 仍按计划同时交付并验证。`kill -9` 崩溃后残留服务清理与 Linux 验证登记在 `docs/p3/TODO.md`。
 - 若 P6 复用 NautilusTrader/HftBacktest 的集成成本高于自研最小事件循环，需在进入 P7 前提交书面对比与基准结果。
 - 任何阶段出现真实资金交易路径、凭证泄露或测试结果伪造，立即停止并回滚。
 
@@ -189,3 +190,38 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 5. CLI 保留各交易所默认限速配置（Binance 2400 weight/min、Hyperliquid 1200 weight/min），仅覆盖 `--queue-capacity`；`#![forbid(unsafe_code)]` 覆盖全部库 crate 与 `market-gateway` 应用。
 
 未闭环/需确认事项统一登记在 `docs/p2/TODO.md`（推送与合并、远端 CI、MSRV、长时在线 soak、real-network 冒烟、HIP-3、NautilusTrader 合规、多 symbol 串行快照与重连预算耗尽语义等）。
+
+## 9.3 P3 实测完成记录（共享内存 IPC）
+
+- 分支：`feature/rust-quant-engine`（本地提交，未推送 `main`；推送/合并/远端 CI/MSRV 等待确认项见 `docs/p3/TODO.md`）
+- 范围：Transport trait；进程内 SPSC ring（`rtrb`）；跨进程共享内存（`iceoryx2 0.11`）；UDS fallback；Gap Event 与信号抑制（`SignalGate`）；未做 P4 落盘、未接真实交易、`market-gateway` 仍未接入 IPC 输出
+- 实测记录时间：2026-12-31；环境 macOS 26.5.2（25F84）ARM64 / Apple M1 Pro / 32 GB；工具链 `rustc 1.101.0 (aarch64-apple-darwin)` / `cargo-audit 0.23.0`
+- 新增 workspace 成员：`rust/crates/quant-ipc`、`rust/apps/ipc-bench`；新增依赖 `iceoryx2 0.11`、`rmp-serde 1`、`rtrb 0.4`、`memory-stats 1`（仅 `ipc-bench`）；全 workspace 仍 `#![forbid(unsafe_code)]`
+- 设计与基准文档：`docs/p3/DESIGN.md`（trait、28 B wire header、三种 backend、丢弃/gap 语义、SignalGate 状态表、已知限制）、`docs/p3/BENCH.md`（7 组 `ipc-bench` + 9 项 Criterion 实测与口径）
+
+| 门禁 | 实测结果 |
+| --- | --- |
+| `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` | 通过 |
+| `cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings` | 通过，0 错误 0 警告 |
+| `cargo test --manifest-path rust/Cargo.toml --workspace` | **211 passed, 0 failed, 0 ignored**（既有 P2 166 + `quant-ipc` 40：27 单测 + `shm_transport` 7 + `uds_transport` 6；`ipc-bench` `two_process` 5；doc-tests 0） |
+| `cargo audit --file rust/Cargo.lock` | 343 crate dependencies，0 漏洞，1 条允许告警（`chrono 0.4.46` unmaintained，RUSTSEC-2026-0543，退出码 0） |
+| `cargo bench -p quant-ipc --bench ipc_bench` | `--no-run` 通过并实跑 9 项（`ring_roundtrip_trade` ≈3.56 Melem/s；`encode/decode_trade` ≈602/631 ns；20 档快照 ≈4.27/2.74 µs；1000 档快照 ≈178/105 µs；`SignalGate` Gap→Snapshot 周期 ≈31 µs/64 次） |
+| `cargo run --release -p ipc-bench -- run ...` | 7 组实测全部 `publish_errors=0`/`decode_errors=0`：ring trade 100k 事件 2.70M ev/s（p50 1 µs、p99 17 µs、p99.9 65 µs）；shm trade 20k 事件 476k ev/s（p50 3 µs、p99 380 µs、p99.9 502 µs）；uds trade 20k 事件 357k ev/s（批处理排队 p50 13.4 ms）；shm snapshot 20 档 152k ev/s；shm snapshot 1000 档 5.2k ev/s；shm 满缓冲丢弃场景 `dropped=1955`、`missing_events=1952`、`transport_gaps=28`（差 3 为尾部丢弃） |
+| 双进程集成测试 | `ipc-bench` `two_process` 5 项（ring 进程内、shm 双进程、uds 双进程、shm 丢弃可观测、snapshot payload）+ `quant-ipc` `shm_transport` 7 项 + `uds_transport` 6 项；`shm`/`uds` 往返无丢事件、序列号连续、字节计数一致 |
+| macOS ARM64 验证 | 全部测试/基准在本机 `aarch64-apple-darwin` 实跑通过；`iceoryx2` 双进程共享内存行为满足要求（未触发 §8 降级，UDS fallback 同时交付） |
+| `SignalGate` 单测 | 7 项：gap 仅抑制该 symbol 直到 snapshot、重复 gap 不重复 transition、全局/单 symbol 连接状态、transport gap 抑制全部直到 `resume_after_resync()`、fail-closed、原因累加去重 |
+| `uv run pytest tests/ -q -m "not live" --basetemp=/tmp/p3_pytest_tmp` | **631 passed, 8 deselected, 1 warning**（与 P1/P2 基线持平；P3 未新增/修改 Python 源码） |
+| `uv run mypy .` | **883 errors in 94 files**（与 P0/P1/P2 基线持平） |
+
+关键实现决策与实测修正：
+
+1. **序列化格式改为 `rmp-serde`**：`rust_decimal::Decimal` 的 `Deserialize` 使用 `deserialize_any`，postcard 不支持（实测报 “This is a feature that PostCard will never implement”）；MessagePack（named map）在小数/快照/全部事件往返正常。
+2. **wire frame**：28 字节小端 header（magic `QIPC`、version 1、kind 0、flags 0、transport_seq 从 1 递增、sent_unix_ns、payload_len）+ MessagePack(`EventEnvelope`)；编解码两端均 `EventEnvelope::validate()`；校验/编码失败在分配序列号之前返回 `Err`，不消耗序列号。
+3. **丢弃语义（不静默丢事件）**：编码成功后分配 `transport_seq`，入队失败返回 `Ok(PublishOutcome::Dropped(QueueFull))` 且序列号跳过；消费端 `SequenceTracker` 首帧为基线，后续 `seq > last+1` 计 `missing_before` 并累计 `transport_gaps`/`missing_events`；尾部丢弃消费端不可见但生产端 `dropped` 如实计数。
+4. **SHM 使用 `ipc_threadsafe::Service`**：`ipc::Service` 基于 `Rc` 单线程策略，端口 `!Send`，不满足 `TransportPublisher/Subscriber: Send`；两者跨进程协议一致。显式传 `Config::default()` 避免 iceoryx2 把 “No config file was loaded” 打到 stdout（CLI stdout 仅 JSON）。服务属性指纹写入并校验 `transport/capacity/max_frame_bytes`，不匹配返回 `Config`。
+5. **SHM 满缓冲实测行为**：`DiscardData` 下缓冲满/无订阅者时 `sample.send()` 返回 `Ok(0 receivers)` 而非 `Err(UnableToDeliver)`；实现将 `Ok(0)`、`UnableToDeliver`、`LoanError::{OutOfMemory, ExceedsMaxLoans}` 均计为 `Dropped(QueueFull)`。订阅端须先于发布端创建；对端关闭不可检测（超时返回 `Ok(None)`，不伪造 `Closed`）。
+6. **UDS fallback**：`bind`（订阅端）→ `connect`（发布端，带超时重试）；发布端 `publish` 非阻塞 `try_send` 到有界 channel，满则显式丢弃；新增 `TransportPublisher::flush(timeout)` 排空 writer 并关闭 socket；reader 线程阻塞入队实现端到端背压；bind 路径已存在直接 `Config` 错误（不 probe connect，避免消耗在用 listener 的 `accept()`），drop 时 unlink；reader 区分 `Complete/PeerClosed/Failed`，坏帧头关闭连接，解码失败计 `decode_errors` 跳过继续。
+7. **`SignalGate`**：消费端纯状态机；`GapEvent` 仅抑制对应 symbol 至 `is_snapshot=true` 快照清除；`ConnectionStateEvent` 全局/单 symbol 抑制；`ReceivedEvent.missing_before > 0` → 全局 `TransportGap`，仅 `resume_after_resync()` 清除（快照不清）；`fail_closed` 可选要求先见 `Connected`。
+8. **RSS 读取**：沙箱中 `ps` 被拒，改用安全的 `memory-stats` crate（`physical_mem / 1024`），不引入 `libc`/`unsafe`；`ipc-bench` 测试恒断言两端 RSS > 0。
+
+未闭环/需确认事项统一登记在 `docs/p3/TODO.md`（推送与合并、远端 CI、MSRV、`market-gateway` 接入 IPC、iceoryx2 `kill -9` 崩溃恢复、长时 soak、Linux 验证、异步适配、UDS 重连、SignalGate 跨所联动、大快照/UDS 延迟优化候选等）。

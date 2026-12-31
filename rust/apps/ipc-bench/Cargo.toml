@@ -1,0 +1,24 @@
+[package]
+name = "ipc-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Benchmark CLI for quant-ipc transports (ring, shared memory, UDS): throughput, latency percentiles, memory and drop observability"
+
+[[bin]]
+name = "ipc-bench"
+path = "src/main.rs"
+
+[dependencies]
+quant-core.workspace = true
+quant-events.workspace = true
+quant-ipc.workspace = true
+clap.workspace = true
+memory-stats.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
