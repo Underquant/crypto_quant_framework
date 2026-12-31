@@ -1,0 +1,895 @@
+{
+  "schema_version": 1,
+  "symbols": [
+    {
+      "venue": "binance",
+      "base": "BTC",
+      "quote": "USDT",
+      "market_type": "LINEAR_PERPETUAL",
+      "native_symbol": "BTCUSDT",
+      "canonical": "binance:BTC/USDT:LINEAR_PERPETUAL"
+    },
+    {
+      "venue": "mock",
+      "base": "ETH",
+      "quote": "USDT",
+      "market_type": "SPOT",
+      "native_symbol": "ETHUSDT",
+      "canonical": "mock:ETH/USDT:SPOT"
+    }
+  ],
+  "precision": [
+    {
+      "step": "0.01",
+      "value": "0",
+      "round_down": "0",
+      "round_up": "0",
+      "round_half_up": "0",
+      "is_valid": true
+    },
+    {
+      "step": "0.01",
+      "value": "0.005",
+      "round_down": "0.00",
+      "round_up": "0.01",
+      "round_half_up": "0.01",
+      "is_valid": false
+    },
+    {
+      "step": "0.01",
+      "value": "1.235",
+      "round_down": "1.23",
+      "round_up": "1.24",
+      "round_half_up": "1.24",
+      "is_valid": false
+    },
+    {
+      "step": "0.01",
+      "value": "1.239",
+      "round_down": "1.23",
+      "round_up": "1.24",
+      "round_half_up": "1.24",
+      "is_valid": false
+    },
+    {
+      "step": "0.01",
+      "value": "12.50004",
+      "round_down": "12.50",
+      "round_up": "12.51",
+      "round_half_up": "12.50",
+      "is_valid": false
+    },
+    {
+      "step": "0.01",
+      "value": "999.99",
+      "round_down": "999.99",
+      "round_up": "999.99",
+      "round_half_up": "999.99",
+      "is_valid": true
+    },
+    {
+      "step": "0.01",
+      "value": "-1.235",
+      "round_down": "-1.23",
+      "round_up": "-1.23",
+      "round_half_up": "-1.24",
+      "is_valid": false
+    },
+    {
+      "step": "0.01",
+      "value": "-1.231",
+      "round_down": "-1.23",
+      "round_up": "-1.23",
+      "round_half_up": "-1.23",
+      "is_valid": false
+    },
+    {
+      "step": "0.1",
+      "value": "0",
+      "round_down": "0",
+      "round_up": "0",
+      "round_half_up": "0",
+      "is_valid": true
+    },
+    {
+      "step": "0.1",
+      "value": "0.005",
+      "round_down": "0.0",
+      "round_up": "0.1",
+      "round_half_up": "0.0",
+      "is_valid": false
+    },
+    {
+      "step": "0.1",
+      "value": "1.235",
+      "round_down": "1.2",
+      "round_up": "1.3",
+      "round_half_up": "1.2",
+      "is_valid": false
+    },
+    {
+      "step": "0.1",
+      "value": "1.239",
+      "round_down": "1.2",
+      "round_up": "1.3",
+      "round_half_up": "1.2",
+      "is_valid": false
+    },
+    {
+      "step": "0.1",
+      "value": "12.50004",
+      "round_down": "12.5",
+      "round_up": "12.6",
+      "round_half_up": "12.5",
+      "is_valid": false
+    },
+    {
+      "step": "0.1",
+      "value": "999.99",
+      "round_down": "999.9",
+      "round_up": "1000.0",
+      "round_half_up": "1000.0",
+      "is_valid": false
+    },
+    {
+      "step": "0.1",
+      "value": "-1.235",
+      "round_down": "-1.2",
+      "round_up": "-1.2",
+      "round_half_up": "-1.2",
+      "is_valid": false
+    },
+    {
+      "step": "0.1",
+      "value": "-1.231",
+      "round_down": "-1.2",
+      "round_up": "-1.2",
+      "round_half_up": "-1.2",
+      "is_valid": false
+    },
+    {
+      "step": "1",
+      "value": "0",
+      "round_down": "0",
+      "round_up": "0",
+      "round_half_up": "0",
+      "is_valid": true
+    },
+    {
+      "step": "1",
+      "value": "0.005",
+      "round_down": "0",
+      "round_up": "1",
+      "round_half_up": "0",
+      "is_valid": false
+    },
+    {
+      "step": "1",
+      "value": "1.235",
+      "round_down": "1",
+      "round_up": "2",
+      "round_half_up": "1",
+      "is_valid": false
+    },
+    {
+      "step": "1",
+      "value": "1.239",
+      "round_down": "1",
+      "round_up": "2",
+      "round_half_up": "1",
+      "is_valid": false
+    },
+    {
+      "step": "1",
+      "value": "12.50004",
+      "round_down": "12",
+      "round_up": "13",
+      "round_half_up": "13",
+      "is_valid": false
+    },
+    {
+      "step": "1",
+      "value": "999.99",
+      "round_down": "999",
+      "round_up": "1000",
+      "round_half_up": "1000",
+      "is_valid": false
+    },
+    {
+      "step": "1",
+      "value": "-1.235",
+      "round_down": "-1",
+      "round_up": "-1",
+      "round_half_up": "-1",
+      "is_valid": false
+    },
+    {
+      "step": "1",
+      "value": "-1.231",
+      "round_down": "-1",
+      "round_up": "-1",
+      "round_half_up": "-1",
+      "is_valid": false
+    },
+    {
+      "step": "0.0001",
+      "value": "0",
+      "round_down": "0",
+      "round_up": "0",
+      "round_half_up": "0",
+      "is_valid": true
+    },
+    {
+      "step": "0.0001",
+      "value": "0.005",
+      "round_down": "0.005",
+      "round_up": "0.005",
+      "round_half_up": "0.005",
+      "is_valid": true
+    },
+    {
+      "step": "0.0001",
+      "value": "1.235",
+      "round_down": "1.235",
+      "round_up": "1.235",
+      "round_half_up": "1.235",
+      "is_valid": true
+    },
+    {
+      "step": "0.0001",
+      "value": "1.239",
+      "round_down": "1.239",
+      "round_up": "1.239",
+      "round_half_up": "1.239",
+      "is_valid": true
+    },
+    {
+      "step": "0.0001",
+      "value": "12.50004",
+      "round_down": "12.5000",
+      "round_up": "12.5001",
+      "round_half_up": "12.5000",
+      "is_valid": false
+    },
+    {
+      "step": "0.0001",
+      "value": "999.99",
+      "round_down": "999.99",
+      "round_up": "999.99",
+      "round_half_up": "999.99",
+      "is_valid": true
+    },
+    {
+      "step": "0.0001",
+      "value": "-1.235",
+      "round_down": "-1.235",
+      "round_up": "-1.235",
+      "round_half_up": "-1.235",
+      "is_valid": true
+    },
+    {
+      "step": "0.0001",
+      "value": "-1.231",
+      "round_down": "-1.231",
+      "round_up": "-1.231",
+      "round_half_up": "-1.231",
+      "is_valid": true
+    },
+    {
+      "step": "0.5",
+      "value": "0",
+      "round_down": "0",
+      "round_up": "0",
+      "round_half_up": "0",
+      "is_valid": true
+    },
+    {
+      "step": "0.5",
+      "value": "0.005",
+      "round_down": "0.0",
+      "round_up": "0.5",
+      "round_half_up": "0.0",
+      "is_valid": false
+    },
+    {
+      "step": "0.5",
+      "value": "1.235",
+      "round_down": "1.0",
+      "round_up": "1.5",
+      "round_half_up": "1.0",
+      "is_valid": false
+    },
+    {
+      "step": "0.5",
+      "value": "1.239",
+      "round_down": "1.0",
+      "round_up": "1.5",
+      "round_half_up": "1.0",
+      "is_valid": false
+    },
+    {
+      "step": "0.5",
+      "value": "12.50004",
+      "round_down": "12.5",
+      "round_up": "13.0",
+      "round_half_up": "12.5",
+      "is_valid": false
+    },
+    {
+      "step": "0.5",
+      "value": "999.99",
+      "round_down": "999.5",
+      "round_up": "1000.0",
+      "round_half_up": "1000.0",
+      "is_valid": false
+    },
+    {
+      "step": "0.5",
+      "value": "-1.235",
+      "round_down": "-1.0",
+      "round_up": "-1.0",
+      "round_half_up": "-1.0",
+      "is_valid": false
+    },
+    {
+      "step": "0.5",
+      "value": "-1.231",
+      "round_down": "-1.0",
+      "round_up": "-1.0",
+      "round_half_up": "-1.0",
+      "is_valid": false
+    },
+    {
+      "step": "0.001",
+      "min_value": "1",
+      "max_value": "10",
+      "value": "0.5",
+      "round_down": "0.5",
+      "round_up": "0.5",
+      "round_half_up": "0.5",
+      "is_valid": false
+    },
+    {
+      "step": "0.001",
+      "min_value": "1",
+      "max_value": "10",
+      "value": "5",
+      "round_down": "5",
+      "round_up": "5",
+      "round_half_up": "5",
+      "is_valid": true
+    },
+    {
+      "step": "0.001",
+      "min_value": "1",
+      "max_value": "10",
+      "value": "10.5",
+      "round_down": "10.5",
+      "round_up": "10.5",
+      "round_half_up": "10.5",
+      "is_valid": false
+    }
+  ],
+  "timestamps": [
+    {
+      "epoch_ms": 1700000000000,
+      "epoch_ns": 1700000000000000000,
+      "rfc3339": "2023-11-14T22:13:20.000000Z"
+    },
+    {
+      "epoch_ms": 1700000000001,
+      "epoch_ns": 1700000000001000000,
+      "rfc3339": "2023-11-14T22:13:20.001000Z"
+    },
+    {
+      "epoch_ms": 1600000000123,
+      "epoch_ns": 1600000000123000000,
+      "rfc3339": "2020-09-13T12:26:40.123000Z"
+    }
+  ],
+  "contracts": {
+    "spot_with_perpetual_raises": true,
+    "perp_without_perpetual_raises": true
+  },
+  "orders": [
+    {
+      "client_order_id": "c1",
+      "symbol": "mock:ETH/USDT:SPOT",
+      "side": "BUY",
+      "order_type": "LIMIT",
+      "quantity": "1",
+      "price": "60000",
+      "transitions": [
+        "PARTIALLY_FILLED",
+        "FILLED"
+      ],
+      "expected_error": null,
+      "final_status": "FILLED",
+      "is_terminal": true,
+      "remaining_quantity": "1"
+    },
+    {
+      "client_order_id": "c2",
+      "symbol": "mock:ETH/USDT:SPOT",
+      "side": "BUY",
+      "order_type": "LIMIT",
+      "quantity": "1",
+      "price": "60000",
+      "transitions": [
+        "FILLED",
+        "CANCELED"
+      ],
+      "expected_error": "InvalidOrderTransitionError",
+      "final_status": "FILLED",
+      "is_terminal": true,
+      "remaining_quantity": "1"
+    },
+    {
+      "client_order_id": "c3",
+      "symbol": "mock:ETH/USDT:SPOT",
+      "side": "SELL",
+      "order_type": "MARKET",
+      "quantity": "1",
+      "price": null,
+      "transitions": [
+        "REJECTED",
+        "NEW"
+      ],
+      "expected_error": "InvalidOrderTransitionError",
+      "final_status": "REJECTED",
+      "is_terminal": true,
+      "remaining_quantity": "1"
+    }
+  ],
+  "precision_specs": [
+    {
+      "price": {
+        "step": "0.01",
+        "min_value": null,
+        "max_value": null
+      },
+      "quantity": {
+        "step": "0.001",
+        "min_value": "0.001",
+        "max_value": "100"
+      },
+      "min_notional": "10",
+      "validate_notional": [
+        {
+          "price": "60000.00",
+          "quantity": "0.001",
+          "expected": true
+        },
+        {
+          "price": "60000.00",
+          "quantity": "0.0001",
+          "expected": false
+        }
+      ]
+    },
+    {
+      "price": {
+        "step": "0.1",
+        "min_value": null,
+        "max_value": null
+      },
+      "quantity": {
+        "step": "1",
+        "min_value": null,
+        "max_value": null
+      },
+      "min_notional": null,
+      "validate_notional": [
+        {
+          "price": "0.1",
+          "quantity": "1",
+          "expected": true
+        }
+      ]
+    }
+  ],
+  "contract_specs": [
+    {
+      "symbol": {
+        "venue": "mock",
+        "base": "ETH",
+        "quote": "USDT",
+        "market_type": "SPOT",
+        "native_symbol": "ETHUSDT",
+        "canonical": "mock:ETH/USDT:SPOT"
+      },
+      "precision": {
+        "price": {
+          "step": "0.01",
+          "min_value": null,
+          "max_value": null
+        },
+        "quantity": {
+          "step": "0.001",
+          "min_value": "0.001",
+          "max_value": "100"
+        },
+        "min_notional": "10"
+      },
+      "is_active": false,
+      "perpetual": null,
+      "is_perpetual": false
+    },
+    {
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT",
+        "canonical": "binance:BTC/USDT:LINEAR_PERPETUAL"
+      },
+      "precision": {
+        "price": {
+          "step": "0.01",
+          "min_value": null,
+          "max_value": null
+        },
+        "quantity": {
+          "step": "0.001",
+          "min_value": null,
+          "max_value": null
+        },
+        "min_notional": null
+      },
+      "is_active": true,
+      "perpetual": {
+        "contract_multiplier": "1",
+        "default_margin_mode": "CROSS",
+        "max_leverage": "10",
+        "funding": {
+          "interval_hours": 8,
+          "funding_rate_cap": "0.0005"
+        },
+        "maintenance_margin_rate": "0.01",
+        "liquidation_fee_rate": "0.001",
+        "maintenance_margin_source": "PLACEHOLDER"
+      },
+      "is_perpetual": true
+    },
+    {
+      "symbol": {
+        "venue": "binance",
+        "base": "BTC",
+        "quote": "USDT",
+        "market_type": "LINEAR_PERPETUAL",
+        "native_symbol": "BTCUSDT",
+        "canonical": "binance:BTC/USDT:LINEAR_PERPETUAL"
+      },
+      "precision": {
+        "price": {
+          "step": "0.1",
+          "min_value": null,
+          "max_value": null
+        },
+        "quantity": {
+          "step": "1",
+          "min_value": null,
+          "max_value": null
+        },
+        "min_notional": "100"
+      },
+      "is_active": false,
+      "perpetual": {
+        "contract_multiplier": "0.001",
+        "default_margin_mode": "ISOLATED",
+        "max_leverage": "20",
+        "funding": {
+          "interval_hours": 4,
+          "funding_rate_cap": null
+        },
+        "maintenance_margin_rate": "0.005",
+        "liquidation_fee_rate": "0.0005",
+        "maintenance_margin_source": "PLACEHOLDER"
+      },
+      "is_perpetual": true
+    }
+  ],
+  "order_fields": [
+    {
+      "client_order_id": "f1",
+      "symbol": "mock:ETH/USDT:SPOT",
+      "side": "BUY",
+      "order_type": "LIMIT",
+      "quantity": "2.5",
+      "price": "60000.10",
+      "time_in_force": "GTC",
+      "reduce_only": false,
+      "exchange_order_id": "EX-1001",
+      "initial_status": "NEW",
+      "filled_quantity": "0",
+      "average_fill_price": null,
+      "created_at_ms": 1700000000000,
+      "updated_at_ms": 1700000000000,
+      "rejection_reason": null,
+      "transitions": [],
+      "transitions_at_ms": [],
+      "final_status": "NEW",
+      "is_terminal": false,
+      "remaining_quantity": "2.5",
+      "created_at_ns": 1700000000000000000,
+      "updated_at_ns": 1700000000000000000
+    },
+    {
+      "client_order_id": "f2",
+      "symbol": "binance:BTC/USDT:LINEAR_PERPETUAL",
+      "side": "SELL",
+      "order_type": "LIMIT",
+      "quantity": "3.0",
+      "price": "60100.00",
+      "time_in_force": "IOC",
+      "reduce_only": true,
+      "exchange_order_id": "EX-1002",
+      "initial_status": "PARTIALLY_FILLED",
+      "filled_quantity": "1.5",
+      "average_fill_price": "60099.50",
+      "created_at_ms": 1700000000000,
+      "updated_at_ms": 1700000000001,
+      "rejection_reason": null,
+      "transitions": [],
+      "transitions_at_ms": [],
+      "final_status": "PARTIALLY_FILLED",
+      "is_terminal": false,
+      "remaining_quantity": "1.5",
+      "created_at_ns": 1700000000000000000,
+      "updated_at_ns": 1700000000001000000
+    },
+    {
+      "client_order_id": "f3",
+      "symbol": "mock:ETH/USDT:SPOT",
+      "side": "BUY",
+      "order_type": "MARKET",
+      "quantity": "4",
+      "price": null,
+      "time_in_force": "FOK",
+      "reduce_only": false,
+      "exchange_order_id": null,
+      "initial_status": "REJECTED",
+      "filled_quantity": "0",
+      "average_fill_price": null,
+      "created_at_ms": 1700000000000,
+      "updated_at_ms": 1700000000002,
+      "rejection_reason": "INSUFFICIENT_MARGIN",
+      "transitions": [],
+      "transitions_at_ms": [],
+      "final_status": "REJECTED",
+      "is_terminal": true,
+      "remaining_quantity": "4",
+      "created_at_ns": 1700000000000000000,
+      "updated_at_ns": 1700000000002000000
+    },
+    {
+      "client_order_id": "f4",
+      "symbol": "mock:ETH/USDT:SPOT",
+      "side": "BUY",
+      "order_type": "LIMIT",
+      "quantity": "4",
+      "price": "59999.50",
+      "time_in_force": "GTC",
+      "reduce_only": false,
+      "exchange_order_id": "EX-1004",
+      "initial_status": "NEW",
+      "filled_quantity": "4",
+      "average_fill_price": "59999.50",
+      "created_at_ms": 1700000000000,
+      "updated_at_ms": 1700000000004,
+      "rejection_reason": null,
+      "transitions": [
+        "PARTIALLY_FILLED",
+        "FILLED"
+      ],
+      "transitions_at_ms": [
+        1700000000003,
+        1700000000004
+      ],
+      "final_status": "FILLED",
+      "is_terminal": true,
+      "remaining_quantity": "0",
+      "created_at_ns": 1700000000000000000,
+      "updated_at_ns": 1700000000004000000
+    }
+  ],
+  "event_timestamps": [
+    {
+      "name": "exchange_and_local_sub_ms",
+      "exchange_ts_ns": 1700000000000000000,
+      "receive_ts_ns": 1700000000010000000,
+      "processing_ts_ns": 1700000000010123456,
+      "monotonic_ns": 42000000,
+      "is_valid": true
+    },
+    {
+      "name": "without_exchange_ts",
+      "exchange_ts_ns": null,
+      "receive_ts_ns": 1700000000020000000,
+      "processing_ts_ns": 1700000000020000500,
+      "monotonic_ns": 84000000,
+      "is_valid": true
+    },
+    {
+      "name": "non_positive_receive_rejected",
+      "exchange_ts_ns": 1700000000000000000,
+      "receive_ts_ns": 0,
+      "processing_ts_ns": 1700000000000000000,
+      "monotonic_ns": 1,
+      "is_valid": false
+    }
+  ],
+  "market_events": {
+    "order_book_snapshots": [
+      {
+        "symbol": "binance:BTC/USDT:LINEAR_PERPETUAL",
+        "timestamp": {
+          "exchange_ts_ns": 1700000000000000000,
+          "receive_ts_ns": 1700000000010000000,
+          "processing_ts_ns": 1700000000010123456,
+          "monotonic_ns": 42000000
+        },
+        "bids": [
+          [
+            "60000.00",
+            "1.5"
+          ],
+          [
+            "59999.00",
+            "3.0"
+          ]
+        ],
+        "asks": [
+          [
+            "60000.10",
+            "2.0"
+          ],
+          [
+            "60001.00",
+            "2.5"
+          ]
+        ],
+        "sequence": 42,
+        "is_snapshot": true,
+        "best_bid": [
+          "60000.00",
+          "1.5"
+        ],
+        "best_ask": [
+          "60000.10",
+          "2.0"
+        ]
+      },
+      {
+        "symbol": "mock:ETH/USDT:SPOT",
+        "timestamp": {
+          "exchange_ts_ns": null,
+          "receive_ts_ns": 1700000000020000000,
+          "processing_ts_ns": 1700000000020000500,
+          "monotonic_ns": 84000000
+        },
+        "bids": [
+          [
+            "2000.50",
+            "7"
+          ]
+        ],
+        "asks": [],
+        "sequence": null,
+        "is_snapshot": true,
+        "best_bid": [
+          "2000.50",
+          "7"
+        ],
+        "best_ask": null
+      }
+    ],
+    "order_book_deltas": [
+      {
+        "symbol": "binance:BTC/USDT:LINEAR_PERPETUAL",
+        "timestamp": {
+          "exchange_ts_ns": 1700000000001000000,
+          "receive_ts_ns": 1700000000011000000,
+          "processing_ts_ns": 1700000000011000250,
+          "monotonic_ns": 43000000
+        },
+        "bids": [
+          [
+            "60000.20",
+            "0.5"
+          ]
+        ],
+        "asks": [
+          [
+            "60000.30",
+            "1.0"
+          ]
+        ],
+        "first_update_id": 101,
+        "last_update_id": 101,
+        "prev_update_id": 99,
+        "purge": false
+      },
+      {
+        "symbol": "binance:BTC/USDT:LINEAR_PERPETUAL",
+        "timestamp": {
+          "exchange_ts_ns": null,
+          "receive_ts_ns": 1700000000020000000,
+          "processing_ts_ns": 1700000000020000500,
+          "monotonic_ns": 84000000
+        },
+        "bids": [],
+        "asks": [],
+        "first_update_id": 102,
+        "last_update_id": 104,
+        "prev_update_id": 101,
+        "purge": true
+      }
+    ],
+    "trade_ticks": [
+      {
+        "symbol": "binance:BTC/USDT:LINEAR_PERPETUAL",
+        "timestamp": {
+          "exchange_ts_ns": 1700000000000000000,
+          "receive_ts_ns": 1700000000010000000,
+          "processing_ts_ns": 1700000000010123456,
+          "monotonic_ns": 42000000
+        },
+        "price": "60000.10",
+        "quantity": "0.25",
+        "side": "BUY",
+        "trade_id": "t-1001"
+      }
+    ],
+    "funding_events": [
+      {
+        "symbol": "binance:BTC/USDT:LINEAR_PERPETUAL",
+        "timestamp": {
+          "exchange_ts_ns": 1700000000000000000,
+          "receive_ts_ns": 1700000000010000000,
+          "processing_ts_ns": 1700000000010123456,
+          "monotonic_ns": 42000000
+        },
+        "funding_rate": "0.0001",
+        "is_settled": true,
+        "next_funding_time": {
+          "epoch_ms": 1700000008000,
+          "epoch_ns": 1700000008000000000
+        }
+      }
+    ],
+    "candles": [
+      {
+        "symbol": "binance:BTC/USDT:LINEAR_PERPETUAL",
+        "open_time": {
+          "epoch_ms": 1700000000000,
+          "epoch_ns": 1700000000000000000
+        },
+        "close_time": {
+          "epoch_ms": 1700000059999,
+          "epoch_ns": 1700000059999000000
+        },
+        "interval": "1m",
+        "open": "60000.00",
+        "high": "60100.50",
+        "low": "59950.00",
+        "close": "60010.25",
+        "volume": "12.5",
+        "quote_volume": "750062.50",
+        "trade_count": 321,
+        "is_closed": true
+      }
+    ],
+    "gap_events": [
+      {
+        "symbol": "binance:BTC/USDT:LINEAR_PERPETUAL",
+        "expected_sequence": 102,
+        "received_sequence": 105,
+        "missing_count": 3,
+        "detected_at_ns": 1700000000010500000,
+        "action": "INVALIDATE_BOOK_AND_SUSPEND_SIGNALS"
+      }
+    ]
+  }
+}

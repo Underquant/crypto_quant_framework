@@ -1,7 +1,7 @@
 [project]
 name = "crypto-quant-framework"
 version = "0.1.0"
-description = "Exchange-agnostic crypto quant trading framework: core models, exchange interfaces, mock adapter, storage, risk/strategy/execution placeholders, and Binance/Bybit/Hyperliquid adapters (spot + linear perpetual)."
+description = "Exchange-agnostic crypto quant trading framework: core models, exchange interfaces, Binance/Bybit/Hyperliquid adapters, backtest, execution, risk, strategy, and a Rust + Python core."
 requires-python = ">=3.11"
 readme = "README.md"
 dependencies = [
@@ -46,6 +46,8 @@ dev = [
     "pytest-cov>=5.0",
     "mypy>=1.9",
     "ruff>=0.4",
+    "maturin>=1.9",
+    "crypto-quant-core",
 ]
 test = [
     "pytest>=8.0",
@@ -64,6 +66,9 @@ test = [
 portfolio-optimization-scipy = [
     "scipy>=1.11",
 ]
+
+[tool.uv.sources]
+crypto-quant-core = { path = "rust/crates/quant-py" }
 
 [build-system]
 requires = ["hatchling"]
@@ -84,6 +89,7 @@ markers = [
 
 [tool.mypy]
 python_version = "3.12"
+mypy_path = "stubs"
 packages = ["core", "exchange_interface", "storage", "risk", "strategy", "execution", "adapters", "web_dashboard", "observability", "notifications"]
 strict = true
 warn_unused_ignores = true

@@ -1,0 +1,28 @@
+[package]
+name = "quant-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "PyO3 bindings exposing the Rust quant core to the existing Python framework"
+
+[lib]
+name = "crypto_quant_core"
+crate-type = ["cdylib"]
+# Cross-language tests live in tests/test_rust_core_parity.py and exercise the
+# compiled extension directly from Python; no embedded-libpython Rust test harness.
+test = false
+
+[dependencies]
+quant-core.workspace = true
+quant-events.workspace = true
+quant-orderbook.workspace = true
+pyo3 = { workspace = true, features = ["extension-module"] }
+rust_decimal.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

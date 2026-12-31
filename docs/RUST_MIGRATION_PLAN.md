@@ -2,7 +2,7 @@
 
 > 本文件是 Phase 0 交付的迁移规划，基于 `c282d335ad82968293d2a4a1c90088645ea9cf58` 的实测审计结果。
 > 方案原则：**渐进式替换、双语言兼容、禁止推倒重写、默认仅公开行情/历史回放/模拟交易**。
-> 当前状态：**P0 已完成，未进入 P1，未修改任何业务代码**。
+> 当前状态：**P0 已完成；P1 已在 `feature/rust-quant-engine` 分支完成并通过全套质量门禁（实测记录见 §9）**。
 
 ## 1. 迁移目标与边界
 
@@ -48,7 +48,8 @@ rust/
 │   │                          # ConnectionState, GapEvent（含 SchemaVersion）
 │   ├── quant-orderbook/       # L2 簿重建、快照替换、序列校验、缺口检测
 │   └── quant-py/              # PyO3 + maturin 绑定，映射现有 core.* 模型
-└── benches/                   # Criterion 基线（真实测量，不填虚构数值）
+└── crates/quant-orderbook/benches/
+                               # Criterion 基线（真实测量，不填虚构数值）
 ```
 
 后续阶段按方案扩展：`quant-binance`、`quant-hyperliquid`、`quant-ipc`、`quant-storage`、`quant-features`、`quant-strategy`、`quant-backtest`、`quant-portfolio`、`quant-risk`、`quant-oms`、`quant-ems`、`quant-metrics`，以及 `apps/market-gateway`、`apps/replay-engine` 等。
@@ -81,7 +82,7 @@ Python 构建集成：使用 `maturin develop` 本地编译 Arm64 扩展，模�
 | 阶段 | 主要交付（锚定当前仓库） | 验收门禁（真实执行） | 状态 |
 | --- | --- | --- | --- |
 | **P0 代码审计** | 三份审计文档 + 真实基线日志 | Git commit 记录；pytest 613 passed；mypy/ruff 基线如实披露 | **已完成** |
-| **P1 Rust 核心基础设施** | `rust/` workspace：`quant-core`/`quant-events`/`quant-orderbook`/`quant-py`；PyO3 映射 `core/` | `cargo fmt --check`、`cargo clippy -D warnings`、`cargo test`、`cargo audit`、`uv run pytest tests/ -v`、跨语言一致性测试通过 | 待开始 |
+| **P1 Rust 核心基础设施** | `rust/` workspace：`quant-core`/`quant-events`/`quant-orderbook`/`quant-py`；PyO3 映射 `core/` | `cargo fmt --check`、`cargo clippy -D warnings`、`cargo test`、`cargo audit`、`uv run pytest tests/ -v`、跨语言一致性测试通过 | **已完成**（见 §9） |
 | **P2 交易所行情网关** | Rust Tokio 网关；Binance REST snapshot + WS delta + U/u/pu 校验 + Gap 恢复；Hyperliquid L2 snapshot replacement + heartbeat + HIP-3 映射预研；有界队列、指数退避、断连失效事件 | 官方接口文档核查记录；录制 fixture 回放单测；重连/缺口/限速集成测试；仅公开行情 | 待开始 |
 | **P3 共享内存 IPC** | Transport trait；进程内 SPSC ring；跨进程共享内存；UDS fallback；Gap Event 与信号抑制 | 双进程集成测试；Criterion 真实吞吐/P50/P95/P99/P99.9/内存/丢事件报告；macOS ARM64 验证 | 待开始 |
 | **P4 数据底座** | Arrow/Parquet 标准化落盘与 schema evolution；原始/标准化分离；DuckDB 查询；venue/market_type/symbol/date/hour 分区 | 完整性、去重、回放一致性与 DuckDB 查询测试；至少覆盖 snapshot/delta/trade/funding/OI/liq/metadata/connection_state | 待开始 |
@@ -104,13 +105,13 @@ uv run pytest tests/ -v
 uv run mypy .
 ```
 
-当前 CI（`.github/workflows/ci.yml`）仅覆盖 Ubuntu + Python 3.11/3.12 + pytest，ruff/mypy 非阻塞。建议在 P1 同步建立：
+P1 已更新 CI（`.github/workflows/ci.yml`）：
 
-- `macos-14` / `macos-15` ARM64 runner 上的 Rust 测试与 PyO3 构建矩阵；
-- Python 3.11/3.12 与 `maturin develop` 后的跨语言一致性测试；
-- 交易所行情解析 fixture 测试、IPC 跨进程测试、回测可重复性测试；
-- `cargo-deny` 许可证白名单与 `cargo audit` 漏洞扫描；
-- 新增/改动文件的 `mypy --strict` 门禁（避免被存量 883 错误阻塞，同时防止新债务）。
+- `python` job：Ubuntu + Python 3.11/3.12，`uv sync --extra dev --frozen` 通过 `[tool.uv.sources]` 构建本地 `crypto-quant-core`（maturin 后端），再执行 `maturin develop` 与 pytest（含跨语言一致性）；ruff/mypy 全量仍非阻塞；
+- `rust-arm64` job：`macos-14` ARM64，执行 `cargo fmt`、`cargo clippy -D warnings`、`cargo test`、`cargo audit`、Python 3.12 的 PyO3 跨语言一致性测试；
+- 新增/改动文件已加 `mypy --strict` 门禁（避免被存量 883 错误阻塞，同时防止新债务）。
+
+后续阶段待补：`macos-15` 矩阵、交易所行情解析 fixture 测试、IPC 跨进程测试、回测可重复性测试、`cargo-deny` 许可证白名单。
 
 ## 7. 进入 P1 的前置阻塞项
 
@@ -120,9 +121,35 @@ uv run mypy .
 2. **文档纠偏**：更新根 README 的 “Skeleton / no real exchange connectivity / placeholders” 描述；在 `DELIVERY_NOTES.md` 追加本轮真实测试基线说明（pytest 613 passed，mypy 883 错误）。
 3. **工具链**：安装 Apple Silicon 原生 Rust（`rustup default stable`、`rustfmt`、`clippy`、`rust-analyzer`）以及方案要求的 `cargo-nextest`/`cargo-audit`/`cargo-deny`/`cargo-watch`，确认 `rustc -Vv` 为 `aarch64-apple-darwin`。
 
+以上三项均已在 P1 前置提交中完成：Python 3.11 语法修复、README/DELIVERY_NOTES 纠偏、`rustc 1.101.0 (aarch64-apple-darwin)` 与 `cargo-audit 0.23.0` 安装。`cargo-nextest`/`cargo-deny`/`cargo-watch` 尚未安装（非 P1 门禁阻塞项）。
+
 ## 8. 风险与止损规则
 
 - 若 P2 的 Binance U/u/pu 序列校验无法在真实公开行情录制数据上稳定通过，暂停进入 P3，先修复数据链路。
 - 若 P3 `iceoryx2` 在 macOS ARM64 上的跨进程共享内存行为或兼容性不满足要求，按方案降级到 UDS fallback，不得静默丢事件。
 - 若 P6 复用 NautilusTrader/HftBacktest 的集成成本高于自研最小事件循环，需在进入 P7 前提交书面对比与基准结果。
 - 任何阶段出现真实资金交易路径、凭证泄露或测试结果伪造，立即停止并回滚。
+
+## 9. P1 实测完成记录
+
+- 分支：`feature/rust-quant-engine`（不推送 `main`）
+- 工具链：`rustc 1.101.0 (4fe83d837 2026-12-22)` / `cargo 1.101.0`，host `aarch64-apple-darwin`；`cargo-audit 0.23.0`；Python 3.12.13
+- 源码规模：Rust 4 crate 约 5,800 LOC + 跨语言 golden fixtures 与 15 项 PyO3 一致性测试
+
+| 门禁 | 实测结果 |
+| --- | --- |
+| `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` | 通过 |
+| `cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings` | 通过，0 错误 0 警告 |
+| `cargo test --manifest-path rust/Cargo.toml --workspace` | 35 passed, 0 failed（含 10 项 golden parity） |
+| `cargo audit --file rust/Cargo.lock` | 0 漏洞，1 条允许告警（`chrono 0.4.46` unmaintained，RUSTSEC-2026-0543，无修复版本） |
+| `uv sync --extra dev` + `uv run pytest tests/ -v` | **628 passed, 8 deselected, 1 warning**（P0 基线 613 + 15 项 Rust/Python 一致性） |
+| `uv run mypy .` | 883 errors in 94 files（与 P0 基线持平，新增文件 0 错误） |
+| `uv run mypy --strict stubs/crypto_quant_core.pyi scripts/generate_p1_golden_fixtures.py tests/test_rust_core_parity.py` | 通过 |
+| `uv run ruff check <新增 Python 文件>` | All checks passed |
+
+关键实现决策：
+
+1. `crypto_quant_core` 通过 `rust/crates/quant-py/pyproject.toml` + 根 `[tool.uv.sources]` 纳入 `uv.lock`，使 `uv sync`/`uv run` 不会卸载 PyO3 扩展；CI 中 `maturin develop` 后使用 `uv run --no-sync`。
+2. `PyEventTimestamps` 构造即 `validate()`（fail-fast），拒绝非正时基；`TimestampNs` 保持 ms→ns 精确放大与 sub-ms 显式保护。
+3. 错误映射对齐 `exchange_interface/errors.py` 异常体系；`PyOrder` 15 字段构造/getter 完整；`PyInstrumentId` 与 Python `Symbol` 双向无损转换。
+4. `Decimal::is_sign_positive()` 对 `0` 返回 true 的坑已在 `quant-events` 快照校验与 `quant-orderbook` 快照替换中显式排除零数量。

@@ -1,0 +1,15 @@
+[build-system]
+requires = ["maturin>=1.9,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "crypto-quant-core"
+version = "0.1.0"
+description = "PyO3 bindings for the Rust quant core"
+requires-python = ">=3.11"
+license = { text = "MIT OR Apache-2.0" }
+
+[tool.maturin]
+manifest-path = "Cargo.toml"
+module-name = "crypto_quant_core"
+features = ["pyo3/extension-module"]
