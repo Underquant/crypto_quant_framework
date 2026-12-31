@@ -1,0 +1,1053 @@
+adapters/binance/config.py:67:23: UP037 [*] Remove quotes from type annotation
+adapters/binance/config.py:73:22: SIM210 Use `bool(...)` instead of `True if ... else False`
+adapters/binance/futures_market_data.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/binance/futures_trading.py:167:42: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/binance/futures_trading.py:190:62: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/binance/futures_trading.py:217:35: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+adapters/binance/instrument_info.py:76:28: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/binance/instrument_info.py:78:37: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/binance/rest_client.py:146:16: UP041 [*] Replace aliased errors with `TimeoutError`
+adapters/binance/spot_market_data.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/binance/spot_market_data.py:27:5: F401 [*] `exchange_interface.market_data_interface.ConnectionState` imported but unused
+adapters/binance/ws_client.py:37:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/binance/ws_client.py:138:13: S110 `try`-`except`-`pass` detected, consider logging the exception
+adapters/binance/ws_client.py:162:13: S110 `try`-`except`-`pass` detected, consider logging the exception
+adapters/binance/ws_client.py:190:32: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+adapters/binance/ws_client.py:229:36: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+adapters/bybit/config.py:81:23: UP037 [*] Remove quotes from type annotation
+adapters/bybit/config.py:88:22: SIM210 Use `bool(...)` instead of `True if ... else False`
+adapters/bybit/errors.py:130:11: RUF022 [*] `__all__` is not sorted
+adapters/bybit/instruments.py:70:41: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/bybit/market_data.py:20:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/bybit/rest_client.py:11:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/bybit/rest_client.py:102:16: UP041 [*] Replace aliased errors with `TimeoutError`
+adapters/bybit/trading.py:30:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/bybit/trading.py:385:61: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/bybit/ws_client.py:105:13: S110 `try`-`except`-`pass` detected, consider logging the exception
+adapters/bybit/ws_client.py:159:20: UP041 [*] Replace aliased errors with `TimeoutError`
+adapters/bybit/ws_client.py:187:20: UP041 [*] Replace aliased errors with `TimeoutError`
+adapters/hyperliquid/auth.py:31:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/hyperliquid/config.py:38:23: UP037 [*] Remove quotes from type annotation
+adapters/hyperliquid/config.py:67:16: PIE810 Call `startswith` once with a `tuple`
+adapters/hyperliquid/http_client.py:13:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/hyperliquid/http_client.py:21:39: F401 [*] `exchange_interface.errors.ExchangeError` imported but unused
+adapters/hyperliquid/http_client.py:90:16: BLE001 Do not catch blind exception: `Exception`
+adapters/hyperliquid/market_data.py:20:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/hyperliquid/market_data.py:27:28: F401 [*] `core.precision.PrecisionRule` imported but unused
+adapters/hyperliquid/market_data.py:33:5: F401 [*] `exchange_interface.market_data_interface.ConnectionState` imported but unused
+adapters/hyperliquid/market_data.py:42:42: F401 [*] `adapters.hyperliquid.symbols.EXCHANGE_ID` imported but unused
+adapters/hyperliquid/market_data.py:316:45: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/market_data.py:320:50: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/market_data.py:320:80: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:33:1: I001 [*] Import block is un-sorted or un-formatted
+adapters/hyperliquid/trading.py:145:40: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:145:83: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:323:24: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:327:34: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:391:24: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:395:34: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:404:45: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:406:38: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:419:75: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/trading.py:431:75: FURB157 [*] Verbose expression in `Decimal` constructor
+adapters/hyperliquid/ws_client.py:159:20: BLE001 Do not catch blind exception: `Exception`
+adapters/hyperliquid/ws_client.py:175:17: S110 `try`-`except`-`pass` detected, consider logging the exception
+adapters/hyperliquid/ws_client.py:186:24: BLE001 Do not catch blind exception: `Exception`
+adapters/hyperliquid/ws_client.py:196:20: BLE001 Do not catch blind exception: `Exception`
+backtest/cost_model.py:79:37: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/cost_model.py:90:68: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/cost_model.py:143:28: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/cost_model.py:144:26: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/cost_model.py:225:44: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/cost_model.py:264:45: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/data_replay.py:38:1: UP035 [*] Import from `collections.abc` instead: `Iterator`
+backtest/engine.py:15:1: I001 [*] Import block is un-sorted or un-formatted
+backtest/engine.py:19:1: UP035 [*] Import from `collections.abc` instead: `Iterable`
+backtest/engine.py:49:37: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:55:43: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:86:33: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:87:36: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:88:37: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:89:35: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:95:90: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:114:100: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:131:24: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:140:24: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:142:25: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:142:63: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:149:33: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:149:71: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:155:39: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:242:98: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:267:102: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:270:88: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:330:33: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:331:42: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:359:37: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:360:46: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:379:33: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:380:42: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:406:33: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:407:42: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:420:40: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:431:37: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:432:46: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:515:33: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:547:92: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/engine.py:574:25: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/metrics.py:38:24: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/metrics.py:42:24: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/metrics.py:43:44: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/metrics.py:50:28: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/metrics.py:56:13: PLR1730 [*] Replace `if` statement with `max_drawdown = max(max_drawdown, drawdown)`
+backtest/metrics.py:58:35: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/metrics.py:65:47: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/metrics.py:121:71: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/metrics.py:122:38: FURB157 [*] Verbose expression in `Decimal` constructor
+backtest/metrics.py:123:42: FURB157 [*] Verbose expression in `Decimal` constructor
+core/order.py:108:40: FURB157 [*] Verbose expression in `Decimal` constructor
+core/position.py:39:39: FURB157 [*] Verbose expression in `Decimal` constructor
+core/position.py:40:37: FURB157 [*] Verbose expression in `Decimal` constructor
+core/timestamp.py:30:18: UP037 [*] Remove quotes from type annotation
+core/timestamp.py:31:55: UP017 [*] Use `datetime.UTC` alias
+core/timestamp.py:34:35: UP037 [*] Remove quotes from type annotation
+core/timestamp.py:38:41: UP037 [*] Remove quotes from type annotation
+core/timestamp.py:39:35: RUF046 Value being cast to `int` is already an integer
+core/timestamp.py:42:40: UP037 [*] Remove quotes from type annotation
+core/timestamp.py:44:36: UP017 [*] Use `datetime.UTC` alias
+core/timestamp.py:45:53: UP017 [*] Use `datetime.UTC` alias
+core/timestamp.py:48:64: UP017 [*] Use `datetime.UTC` alias
+core/timestamp.py:53:29: UP037 [*] Remove quotes from type annotation
+core/timestamp.py:56:29: UP037 [*] Remove quotes from type annotation
+exchange_interface/mock_adapter/mock_market_data.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+exchange_interface/mock_adapter/mock_state.py:75:80: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/mock_adapter/mock_trading.py:9:8: F401 [*] `asyncio` imported but unused
+exchange_interface/mock_adapter/mock_trading.py:83:50: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/mock_adapter/mock_trading.py:83:81: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/__init__.py:5:1: I001 [*] Import block is un-sorted or un-formatted
+exchange_interface/paper_adapter/paper_trading.py:24:1: I001 [*] Import block is un-sorted or un-formatted
+exchange_interface/paper_adapter/paper_trading.py:34:1: UP035 [*] Import from `collections.abc` instead: `Iterator`
+exchange_interface/paper_adapter/paper_trading.py:60:17: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/paper_trading.py:61:16: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/paper_trading.py:75:38: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/paper_trading.py:79:37: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/paper_trading.py:80:33: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/paper_trading.py:82:37: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/paper_trading.py:85:37: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/paper_trading.py:89:39: UP037 [*] Remove quotes from type annotation
+exchange_interface/paper_adapter/paper_trading.py:90:73: RUF100 [*] Unused `noqa` directive (non-enabled: `E731`)
+exchange_interface/paper_adapter/paper_trading.py:150:23: SIM115 Use a context manager for opening files
+exchange_interface/paper_adapter/paper_trading.py:379:9: SIM114 [*] Combine `if` branches using logical `or` operator
+exchange_interface/paper_adapter/paper_trading.py:616:45: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/paper_trading.py:621:46: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/paper_trading.py:627:13: RET501 [*] Do not explicitly `return None` in function if it is the only possible return value
+exchange_interface/paper_adapter/paper_trading.py:631:9: RET501 [*] Do not explicitly `return None` in function if it is the only possible return value
+exchange_interface/paper_adapter/paper_trading.py:692:28: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/price_source.py:61:119: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/price_source.py:72:51: FURB157 [*] Verbose expression in `Decimal` constructor
+exchange_interface/paper_adapter/price_source.py:165:69: RUF100 [*] Unused `noqa` directive (non-enabled: `E731`)
+exchange_interface/registry.py:152:5: I001 [*] Import block is un-sorted or un-formatted
+exchange_interface/trading_interface.py:95:9: RET501 [*] Do not explicitly `return None` in function if it is the only possible return value
+exchange_interface/trading_interface.py:99:9: RET501 [*] Do not explicitly `return None` in function if it is the only possible return value
+execution/auto_trader.py:37:1: I001 [*] Import block is un-sorted or un-formatted
+execution/auto_trader.py:96:43: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:104:33: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:111:26: UP037 [*] Remove quotes from type annotation
+execution/auto_trader.py:112:73: RUF100 [*] Unused `noqa` directive (non-enabled: `E731`)
+execution/auto_trader.py:163:14: SIM115 Use a context manager for opening files
+execution/auto_trader.py:193:24: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:197:24: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:227:13: I001 [*] Import block is un-sorted or un-formatted
+execution/auto_trader.py:257:28: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/auto_trader.py:308:83: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:311:96: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:313:89: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:322:112: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:334:64: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:337:92: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:349:42: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:351:21: SIM102 Use a single `if` statement instead of nested `if` statements
+execution/auto_trader.py:362:57: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:363:109: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:458:100: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:459:131: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:502:94: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/auto_trader.py:600:39: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/auto_trader.py:732:40: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/auto_trader.py:739:28: UP041 [*] Replace aliased errors with `TimeoutError`
+execution/interfaces.py:15:1: I001 [*] Import block is un-sorted or un-formatted
+execution/kill_switch.py:95:24: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/order_executor.py:209:55: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/order_executor.py:211:25: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/order_executor.py:293:40: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/order_executor.py:437:39: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/order_executor.py:462:43: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/order_executor.py:564:40: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/position_aggregator.py:113:20: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/position_aggregator.py:113:75: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/position_aggregator.py:144:81: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/position_aggregator.py:155:44: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/position_aggregator.py:188:71: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/reconciliation.py:67:51: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/reconciliation.py:202:78: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/reconciliation.py:205:72: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/reconciliation.py:206:74: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/reconciliation.py:244:32: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/reconciliation.py:295:32: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/reconciliation.py:332:28: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/reconciliation_service.py:19:1: I001 [*] Import block is un-sorted or un-formatted
+execution/reconciliation_service.py:29:1: UP035 [*] Import from `collections.abc` instead: `Callable`
+execution/reconciliation_service.py:70:47: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/reconciliation_service.py:77:26: UP037 [*] Remove quotes from type annotation
+execution/reconciliation_service.py:101:51: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/reconciliation_service.py:131:77: UP037 [*] Remove quotes from type annotation
+execution/reconciliation_service.py:164:28: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+execution/reconciliation_service.py:222:20: UP041 [*] Replace aliased errors with `TimeoutError`
+execution/risk_gate.py:83:43: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/risk_gate.py:84:45: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/storage.py:582:6: UP037 [*] Remove quotes from type annotation
+execution/storage.py:591:21: FURB157 [*] Verbose expression in `Decimal` constructor
+execution/target_position.py:17:43: FURB157 [*] Verbose expression in `Decimal` constructor
+notifications/channels/dingtalk.py:20:1: UP035 [*] Import from `collections.abc` instead: `Callable`
+notifications/channels/feishu.py:21:1: UP035 [*] Import from `collections.abc` instead: `Callable`
+notifications/channels/webhook.py:60:28: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+notifications/config.py:62:26: UP037 [*] Remove quotes from type annotation
+notifications/dispatcher.py:25:1: I001 [*] Import block is un-sorted or un-formatted
+notifications/dispatcher.py:98:32: RUF100 [*] Unused `noqa` directive (unused: `BLE001`)
+observability/diagnostics.py:40:1: I001 [*] Import block is un-sorted or un-formatted
+observability/diagnostics.py:246:57: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:247:49: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:248:43: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:249:57: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:250:85: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:268:35: FURB157 [*] Verbose expression in `Decimal` constructor
+observability/diagnostics.py:271:71: FURB157 [*] Verbose expression in `Decimal` constructor
+observability/diagnostics.py:309:20: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:310:17: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:316:70: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:317:49: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:318:48: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:319:57: RUF100 [*] Unused `noqa` directive (non-enabled: `PLC0415`)
+observability/diagnostics.py:340:38: FURB157 [*] Verbose expression in `Decimal` constructor
+observability/latency.py:55:1: UP035 [*] Import from `collections.abc` instead: `Iterable`
+observability/latency.py:163:25: RUF007 Prefer `itertools.pairwise()` over `zip()` when iterating over successive pairs
+observability/latency.py:263:9: PYI034 `__enter__` methods in classes like `StopWatch` usually return `self` at runtime
+observability/latency.py:263:28: UP037 [*] Remove quotes from type annotation
+portfolio_optimization/__init__.py:19:11: RUF022 [*] `__all__` is not sorted
+portfolio_optimization/api.py:9:1: I001 [*] Import block is un-sorted or un-formatted
+portfolio_optimization/black_litterman.py:111:1: I001 [*] Import block is un-sorted or un-formatted
+portfolio_optimization/qp_backend.py:30:1: I001 [*] Import block is un-sorted or un-formatted
+portfolio_optimization/stats.py:15:8: F401 [*] `warnings` imported but unused
+portfolio_optimization/tests/test_black_litterman.py:57:9: RUF059 Unpacked variable `w` is never used
+portfolio_optimization/tests/test_black_litterman.py:124:24: RUF059 Unpacked variable `diag_default` is never used
+portfolio_optimization/tests/test_black_litterman.py:127:25: RUF059 Unpacked variable `diag_explicit` is never used
+portfolio_optimization/tests/test_mean_variance.py:28:1: I001 [*] Import block is un-sorted or un-formatted
+portfolio_optimization/tests/test_risk_parity.py:51:12: RUF059 Unpacked variable `diag` is never used
+portfolio_optimization/tests/test_risk_parity.py:56:12: RUF059 Unpacked variable `diag` is never used
+portfolio_optimization/tests/test_risk_parity.py:85:9: RUF059 Unpacked variable `w` is never used
+portfolio_optimization/tests/test_stats_and_constraints.py:26:1: I001 [*] Import block is un-sorted or un-formatted
+portfolio_optimization/types.py:13:1: UP035 [*] Import from `collections.abc` instead: `Sequence`
+risk/dashboard_risk_gate.py:33:24: F401 [*] `core.order.Order` imported but unused
+risk/dashboard_risk_gate.py:46:43: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/dashboard_risk_gate.py:49:53: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/dashboard_risk_gate.py:52:41: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/dashboard_risk_gate.py:66:43: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/dashboard_risk_gate.py:67:45: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/dashboard_risk_gate.py:129:34: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/dashboard_risk_gate.py:182:44: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/dashboard_risk_gate.py:195:122: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/dashboard_risk_gate.py:196:70: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:75:24: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:80:20: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:85:25: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:85:82: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:97:25: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:97:74: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:116:50: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:119:64: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:125:52: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:129:44: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:133:58: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:155:48: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:343:25: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/general_risk_gate.py:436:25: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/interfaces.py:189:43: FURB157 [*] Verbose expression in `Decimal` constructor
+risk/interfaces.py:190:45: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_demo_portfolio.py:1:1: EXE001 Shebang is present but file is not executable
+scripts/capm_demo_portfolio.py:20:1: I001 [*] Import block is un-sorted or un-formatted
+scripts/capm_demo_portfolio.py:36:48: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:37:48: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:38:57: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:39:56: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:40:26: F401 [*] `core.balance.Balance` imported but unused
+scripts/capm_demo_portfolio.py:40:35: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:41:38: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:42:59: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:43:27: F401 [*] `core.position.Position` imported but unused
+scripts/capm_demo_portfolio.py:43:51: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:44:45: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:45:39: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:46:69: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:47:68: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:48:59: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_demo_portfolio.py:139:93: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_demo_portfolio.py:195:9: I001 [*] Import block is un-sorted or un-formatted
+scripts/capm_demo_portfolio.py:216:61: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_demo_portfolio.py:219:73: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_demo_portfolio.py:242:67: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_demo_portfolio.py:245:31: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:1:1: EXE001 Shebang is present but file is not executable
+scripts/capm_top30_rebalance.py:11:1: I001 [*] Import block is un-sorted or un-formatted
+scripts/capm_top30_rebalance.py:27:1: I001 [*] Import block is un-sorted or un-formatted
+scripts/capm_top30_rebalance.py:27:48: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_top30_rebalance.py:28:48: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_top30_rebalance.py:29:57: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_top30_rebalance.py:30:56: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_top30_rebalance.py:31:54: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_top30_rebalance.py:32:59: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_top30_rebalance.py:33:41: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_top30_rebalance.py:34:45: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_top30_rebalance.py:35:49: RUF100 [*] Unused `noqa` directive (non-enabled: `E402`)
+scripts/capm_top30_rebalance.py:109:16: C401 Unnecessary generator (rewrite as a set comprehension)
+scripts/capm_top30_rebalance.py:117:32: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:201:11: UP031 Use format specifiers instead of percent format
+scripts/capm_top30_rebalance.py:258:61: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:261:73: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:274:44: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:284:44: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:286:92: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:293:31: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:296:48: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:308:67: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:315:73: FURB157 [*] Verbose expression in `Decimal` constructor
+scripts/capm_top30_rebalance.py:341:65: FURB157 [*] Verbose expression in `Decimal` constructor
+storage/duckdb_query.py:13:21: F401 [*] `pathlib.Path` imported but unused
+storage/parquet_store.py:12:1: I001 [*] Import block is un-sorted or un-formatted
+storage/parquet_store.py:32:55: UP017 [*] Use `datetime.UTC` alias
+strategy/allocation.py:117:21: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:43:1: I001 [*] Import block is un-sorted or un-formatted
+strategy/capm_optimizer_strategy.py:122:63: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:139:82: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:152:58: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:153:86: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:160:61: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:162:30: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:164:102: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:181:67: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:185:25: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:188:84: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:279:31: PLR1733 [*] Unnecessary lookup of dictionary value by key
+strategy/capm_optimizer_strategy.py:316:70: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:316:133: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:316:147: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:317:119: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:318:109: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:318:123: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:319:114: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:319:128: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:320:107: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:320:121: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:321:128: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:321:142: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:322:107: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:322:121: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:323:73: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:323:111: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:323:126: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:324:80: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:324:116: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:324:130: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:325:107: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:326:109: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:326:123: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:327:67: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:327:116: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:327:130: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:328:114: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/capm_optimizer_strategy.py:328:128: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/cross_sectional_state.py:22:1: UP035 [*] Import from `collections.abc` instead: `Sequence`
+strategy/cross_sectional_state.py:66:17: C401 Unnecessary generator (rewrite as a set comprehension)
+strategy/ema_cross_trend_strategy.py:246:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/ema_cross_trend_strategy.py:247:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/indicators.py:21:1: UP035 [*] Import from `collections.abc` instead: `Sequence`
+strategy/momentum_rotation_strategy.py:98:41: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/momentum_rotation_strategy.py:224:33: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/momentum_rotation_strategy.py:227:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/momentum_rotation_strategy.py:228:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/momentum_rotation_strategy.py:242:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/momentum_rotation_strategy.py:243:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:80:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:82:37: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:83:39: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:181:33: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:184:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:197:33: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:199:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:200:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:205:33: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:207:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:208:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:223:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/rsi_bollinger_reversion_strategy.py:224:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:29:26: F401 [*] `core.balance.Balance` imported but unused
+strategy/target_weight_strategy.py:30:27: F401 [*] `core.position.Position` imported but unused
+strategy/target_weight_strategy.py:66:50: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:78:75: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:81:82: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:104:67: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:105:37: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:122:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:123:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:128:33: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:130:35: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:141:39: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/target_weight_strategy.py:142:39: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:41:1: I001 [*] Import block is un-sorted or un-formatted
+strategy/three_factor_strategy.py:138:63: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:155:82: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:167:58: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:168:86: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:177:26: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:177:113: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:179:30: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:182:100: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:200:67: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:204:25: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:207:84: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:294:112: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:294:127: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:295:96: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:295:111: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:296:119: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:296:134: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:301:114: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:301:128: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:302:106: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:302:120: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:303:80: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:303:117: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:303:131: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:304:68: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:304:123: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:305:113: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:305:127: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:306:108: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:306:122: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:307:110: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:307:124: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:308:114: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:308:128: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/three_factor_strategy.py:317:39: FURB157 [*] Verbose expression in `Decimal` constructor
+strategy/top30_capm.py:22:18: F401 [*] `math.sqrt` imported but unused
+strategy/top30_capm.py:23:1: UP035 [*] Import from `collections.abc` instead: `Mapping`, `Sequence`
+tests/adapters/binance/test_binance_contract.py:10:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/binance/test_binance_contract.py:144:92: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_binance_contract.py:147:92: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_binance_contract.py:155:96: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_binance_contract.py:169:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_binance_contract.py:196:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_binance_contract.py:204:96: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_binance_contract.py:229:49: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_binance_contract.py:288:47: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_binance_contract.py:289:47: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/binance/test_request_serialization.py:70:68: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:76:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:82:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:103:29: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:105:32: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:106:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:107:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:108:33: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:109:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:116:57: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:124:63: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_request_serialization.py:245:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/binance/test_testnet_connectivity.py:28:9: SIM117 Use a single `with` statement with multiple contexts instead of nested `with` statements
+tests/adapters/binance/test_ws_client_heartbeat.py:16:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/bybit/conftest.py:9:21: F401 [*] `decimal.Decimal` imported but unused
+tests/adapters/bybit/test_bybit_contract.py:11:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/bybit/test_bybit_contract.py:22:59: F401 [*] `core.order.TimeInForce` imported but unused
+tests/adapters/bybit/test_bybit_contract.py:160:89: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:163:89: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:170:100: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:178:89: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:188:90: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:230:40: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:232:49: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:237:37: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:238:39: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:239:38: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:267:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:277:70: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:280:62: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:344:40: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:350:38: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:362:85: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_bybit_contract.py:363:85: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_error_mapping.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/bybit/test_request_serialization.py:85:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_request_serialization.py:94:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/bybit/test_request_serialization.py:96:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/conftest.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/hyperliquid/conftest.py:9:8: F401 [*] `os` imported but unused
+tests/adapters/hyperliquid/test_auth.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/hyperliquid/test_contract_perp.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/hyperliquid/test_contract_perp.py:30:119: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_perp.py:38:86: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_perp.py:38:106: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_perp.py:71:40: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_perp.py:73:49: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_perp.py:88:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_perp.py:89:46: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_perp.py:93:57: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_perp.py:101:57: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_spot.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/hyperliquid/test_contract_spot.py:28:96: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_spot.py:35:97: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_spot.py:44:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_spot.py:47:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_spot.py:57:86: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_spot.py:57:106: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_spot.py:69:96: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_contract_spot.py:76:96: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_crypto_minimal.py:67:15: RUF059 Unpacked variable `v` is never used
+tests/adapters/hyperliquid/test_errors.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/hyperliquid/test_market_data_normalize.py:9:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/hyperliquid/test_market_data_normalize.py:39:41: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/hyperliquid/test_serialization.py:62:89: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:83:119: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:96:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:108:93: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:116:80: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:117:81: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:120:78: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:135:90: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:154:88: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:169:52: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:175:118: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_serialization.py:184:119: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/adapters/hyperliquid/test_symbols.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/adapters/hyperliquid/test_symbols.py:27:59: RUF100 [*] Unused `noqa` directive (unused: `F811`)
+tests/adapters/hyperliquid/test_symbols.py:32:59: RUF100 [*] Unused `noqa` directive (unused: `F811`)
+tests/adapters/hyperliquid/test_symbols.py:39:78: RUF100 [*] Unused `noqa` directive (unused: `F811`)
+tests/adapters/hyperliquid/test_symbols.py:46:78: RUF100 [*] Unused `noqa` directive (unused: `F811`)
+tests/conftest.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/conftest.py:12:56: F401 [*] `exchange_interface.mock_adapter.mock_state.FaultInjectionConfig` imported but unused
+tests/conftest.py:34:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/conftest.py:43:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/conftest.py:45:38: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/conftest.py:52:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/integration/test_adapter_conformance.py:91:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/integration/test_adapter_conformance.py:340:17: RUF012 Mutable default value for class attribute
+tests/integration/test_adapter_conformance.py:432:93: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/integration/test_adapter_conformance.py:435:93: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/integration/test_adapter_conformance.py:441:97: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/integration/test_adapter_conformance.py:446:104: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:33:29: F401 [*] `risk.interfaces.RiskCheckResult` imported but unused
+tests/test_allocation_sum_validation.py:33:46: F401 [*] `risk.interfaces.exceeds_limit` imported but unused
+tests/test_allocation_sum_validation.py:38:35: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:38:62: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:40:70: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:40:108: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:47:35: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:47:62: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:49:70: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:49:108: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:60:35: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:60:62: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:62:70: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:62:108: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:67:111: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:74:64: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:74:100: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:87:35: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:87:62: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:89:70: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:95:35: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:95:62: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:95:89: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:96:79: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_allocation_sum_validation.py:97:49: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_auto_trader.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_auto_trader.py:39:79: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_auto_trader.py:39:109: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_auto_trader.py:39:138: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_auto_trader.py:67:57: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_auto_trader.py:67:94: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_auto_trader.py:69:61: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_auto_trader.py:89:118: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_auto_trader.py:117:13: RUF059 Unpacked variable `trading` is never used
+tests/test_auto_trader.py:153:13: RUF059 Unpacked variable `err` is never used
+tests/test_backtest_cost_model.py:19:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_backtest_cost_model.py:45:28: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:51:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:56:60: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:57:29: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:58:111: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:59:113: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:65:60: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:67:106: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:74:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:74:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:75:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:75:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:76:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:76:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:81:57: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:81:82: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:88:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:88:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:89:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:89:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:90:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:90:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:95:57: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:95:82: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:97:37: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:97:58: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:97:79: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:97:101: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:98:53: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:101:63: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:104:57: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:104:82: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:107:57: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:107:82: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:115:71: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:121:37: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:122:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:133:33: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:134:37: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:135:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:138:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:145:39: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:145:65: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:147:35: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:152:39: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:152:65: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:155:39: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:155:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:161:39: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:162:32: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:164:41: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:166:35: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:166:51: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:166:68: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:181:110: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_cost_model.py:188:72: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:12:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_backtest_engine.py:40:72: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:48:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:57:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:66:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:87:31: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:112:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:112:84: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:115:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:118:75: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:127:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:129:49: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:131:43: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:133:50: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:139:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:147:49: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:147:73: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:148:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:167:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:173:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:190:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:193:72: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:198:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:207:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:207:84: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:215:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:231:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:250:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:263:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:277:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:281:71: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:328:80: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:340:40: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:342:63: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:370:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:370:85: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:377:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:380:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_engine.py:380:65: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:9:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_backtest_metrics.py:30:59: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:33:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:36:69: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:43:29: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:43:46: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:43:63: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:43:80: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:48:59: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:52:29: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:52:46: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:52:63: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:52:80: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:73:72: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:88:25: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:88:40: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:88:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:88:70: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:91:36: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:92:41: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:92:57: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:95:34: RUF059 Unpacked variable `num_trades` is never used
+tests/test_backtest_metrics.py:96:22: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:96:36: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:98:36: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:102:34: RUF059 Unpacked variable `num_trades` is never used
+tests/test_backtest_metrics.py:103:22: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:103:37: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:105:36: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_metrics.py:106:41: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_no_lookahead.py:12:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_backtest_no_lookahead.py:23:34: F401 [*] `backtest.data_replay.MultiSymbolEvent` imported but unused
+tests/test_backtest_no_lookahead.py:44:24: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_no_lookahead.py:53:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_no_lookahead.py:115:36: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_no_lookahead.py:116:46: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_no_lookahead.py:117:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_backtest_no_lookahead.py:119:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_core_models.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_core_models.py:11:25: F401 [*] `core.symbol.MarketType` imported but unused
+tests/test_core_models.py:34:37: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_core_models.py:36:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_core_models.py:47:116: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_core_models.py:57:116: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_core_models.py:66:118: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:37:113: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:44:61: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:45:61: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:47:113: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:59:84: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:60:75: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:60:90: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:67:84: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:68:71: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:68:86: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:74:84: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:74:131: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:76:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:76:69: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:77:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:77:69: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:87:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:87:69: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:88:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:88:69: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:97:74: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:97:88: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:119:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:119:83: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:121:102: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_dashboard_risk_gate.py:132:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ema_cross_trend_strategy.py:36:24: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ema_cross_trend_strategy.py:69:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ema_cross_trend_strategy.py:69:81: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ema_cross_trend_strategy.py:76:78: C408 Unnecessary `tuple()` call (rewrite as a literal)
+tests/test_ema_cross_trend_strategy.py:109:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ema_cross_trend_strategy.py:109:81: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ema_cross_trend_strategy.py:110:45: C408 Unnecessary `tuple()` call (rewrite as a literal)
+tests/test_execution_order_executor.py:35:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_execution_order_executor.py:44:59: F401 [*] `core.order.TimeInForce` imported but unused
+tests/test_execution_order_executor.py:222:138: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:304:115: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:304:135: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:357:107: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:375:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:375:86: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:388:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:389:27: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:441:53: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:441:77: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:507:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:507:86: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:516:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:517:27: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:600:131: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:613:138: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:644:115: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_order_executor.py:644:135: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_risk_gate.py:26:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_execution_risk_gate.py:31:8: F401 [*] `pytest` imported but unused
+tests/test_execution_risk_gate.py:103:41: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_risk_gate.py:113:41: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_risk_gate.py:124:89: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_execution_risk_gate.py:135:79: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:64:37: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:66:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:69:38: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:91:29: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:117:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:123:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:128:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:134:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:140:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:148:43: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:153:43: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:158:43: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:162:126: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:164:43: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:168:126: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:169:72: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:170:43: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:183:109: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:184:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:189:109: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:190:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:195:50: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:196:112: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:197:113: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:205:97: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:207:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:217:43: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:223:33: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:225:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:232:43: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:238:33: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:240:47: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:253:33: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:255:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:268:38: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:272:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:272:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:274:38: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:278:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:278:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:279:38: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:280:101: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:281:103: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:287:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:287:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:289:101: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:290:99: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:304:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:304:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:312:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:312:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:321:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:321:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:335:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:335:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:337:111: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:342:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:342:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:343:112: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:348:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:348:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:350:82: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:351:83: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:352:121: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:353:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:359:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:359:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:360:86: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:361:120: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:374:126: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:374:146: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:380:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:380:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:386:123: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:386:143: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:395:71: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:396:39: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:400:71: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:401:39: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:405:71: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:406:39: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:424:33: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:435:33: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:446:88: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:456:59: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:458:51: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_general_risk_gate.py:464:80: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_mock_adapter_contract.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_mock_adapter_contract.py:37:89: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_mock_adapter_contract.py:40:89: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_mock_adapter_contract.py:49:92: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_mock_adapter_contract.py:66:96: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_mock_adapter_contract.py:66:116: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_mock_adapter_contract.py:89:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_mock_adapter_contract.py:118:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_momentum_rotation_strategy.py:36:24: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_momentum_rotation_strategy.py:55:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_momentum_rotation_strategy.py:60:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_momentum_rotation_strategy.py:60:81: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_momentum_rotation_strategy.py:61:45: C408 Unnecessary `tuple()` call (rewrite as a literal)
+tests/test_momentum_rotation_strategy.py:88:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_momentum_rotation_strategy.py:93:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_momentum_rotation_strategy.py:93:81: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_momentum_rotation_strategy.py:94:45: C408 Unnecessary `tuple()` call (rewrite as a literal)
+tests/test_multi_strategy_exposure.py:47:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_multi_strategy_exposure.py:80:29: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:112:28: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:116:47: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:132:28: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:136:47: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:152:28: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:154:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:164:28: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:166:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:190:76: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:199:32: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:203:51: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:212:32: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:216:56: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:229:72: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_multi_strategy_exposure.py:254:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_notifications.py:37:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_notifications.py:91:16: C408 Unnecessary `dict()` call (rewrite as a literal)
+tests/test_notifications.py:158:78: RUF100 [*] Unused `noqa` directive (non-enabled: `A002`)
+tests/test_notifications.py:229:58: RUF100 [*] Unused `noqa` directive (non-enabled: `A002`)
+tests/test_notifications.py:308:70: RUF100 [*] Unused `noqa` directive (non-enabled: `N805`)
+tests/test_paper_adapter.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_paper_adapter.py:21:11: C408 Unnecessary `dict()` call (rewrite as a literal)
+tests/test_paper_adapter.py:21:74: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:21:104: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:32:60: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:34:86: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:35:20: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:39:41: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:40:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:46:62: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:47:78: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:49:78: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:51:95: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:53:79: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:55:40: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:57:50: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:58:53: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:63:85: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:63:105: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:66:43: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:71:89: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:74:42: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:74:65: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:80:85: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:80:105: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:81:87: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:82:83: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:82:103: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:88:85: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:88:105: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:93:82: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:95:83: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:103:86: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:104:87: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:111:78: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:112:78: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:112:98: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:113:106: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:123:80: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:123:110: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:124:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:124:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:127:79: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:129:78: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:132:40: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:134:33: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:134:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:136:82: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:138:82: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:146:111: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:149:78: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_paper_adapter.py:150:82: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_parquet_store_async_write.py:177:73: UP017 [*] Use `datetime.UTC` alias
+tests/test_ported_strategies.py:13:24: F401 [*] `core.order.OrderSide` imported but unused
+tests/test_ported_strategies.py:31:56: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ported_strategies.py:38:78: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ported_strategies.py:103:16: C401 Unnecessary generator (rewrite as a set comprehension)
+tests/test_ported_strategies.py:125:66: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ported_strategies.py:126:29: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_ported_strategies.py:126:88: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_precision_properties.py:12:68: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_precision_properties.py:13:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_precision_properties.py:13:69: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_precision_properties.py:55:67: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_precision_properties.py:55:91: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_precision_properties.py:58:34: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_reconciliation_service.py:52:112: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_reconciliation_service.py:56:53: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_reconciliation_service.py:103:58: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:37:24: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:60:28: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:62:30: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:63:32: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:68:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:68:81: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:75:78: C408 Unnecessary `tuple()` call (rewrite as a literal)
+tests/test_rsi_bollinger_reversion_strategy.py:108:55: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:108:81: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:109:45: C408 Unnecessary `tuple()` call (rewrite as a literal)
+tests/test_rsi_bollinger_reversion_strategy.py:123:50: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_rsi_bollinger_reversion_strategy.py:124:45: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/test_sqlite_wal_mode.py:24:8: F401 [*] `sqlite3` imported but unused
+tests/web_dashboard/test_allocation_api.py:25:1: I001 [*] Import block is un-sorted or un-formatted
+tests/web_dashboard/test_allocation_api.py:309:44: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/web_dashboard/test_allocation_api.py:309:68: FURB157 [*] Verbose expression in `Decimal` constructor
+tests/web_dashboard/test_api_rebalance_and_params.py:24:1: I001 [*] Import block is un-sorted or un-formatted
+tests/web_dashboard/test_security_tokens.py:13:8: F401 [*] `time` imported but unused
+web_dashboard/backend/allocation_service.py:105:58: FURB157 [*] Verbose expression in `Decimal` constructor
+web_dashboard/backend/allocation_service.py:228:89: FURB157 [*] Verbose expression in `Decimal` constructor
+web_dashboard/backend/allocation_service.py:248:105: FURB157 [*] Verbose expression in `Decimal` constructor
+web_dashboard/backend/market_service.py:34:8: F401 [*] `math` imported but unused
+web_dashboard/backend/market_service.py:120:9: S110 `try`-`except`-`pass` detected, consider logging the exception
+web_dashboard/backend/market_service.py:242:9: F841 Local variable `step` is assigned to but never used
+web_dashboard/backend/market_service.py:242:23: RUF046 Value being cast to `int` is already an integer
+web_dashboard/backend/market_service.py:308:21: S110 `try`-`except`-`pass` detected, consider logging the exception
+web_dashboard/backend/market_service.py:310:17: F841 Local variable `price` is assigned to but never used
+web_dashboard/backend/rebalance_service.py:107:5: F841 Local variable `strategy` is assigned to but never used
+web_dashboard/backend/risk_service.py:70:34: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:40: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:46: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:52: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:58: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:64: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:88: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:94: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:100: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:106: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:112: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/risk_service.py:70:118: invalid-syntax: Cannot use an escape sequence (backslash) in f-strings on Python 3.11 (syntax was added in Python 3.12)
+web_dashboard/backend/routes.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+web_dashboard/backend/routes.py:61:46: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:66:44: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:76:35: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:81:35: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:86:22: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:91:26: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:96:69: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:124:47: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:151:83: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:158:89: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:170:51: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:175:62: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:193:62: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:219:53: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:227:53: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:248:85: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:253:56: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:258:71: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:263:71: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:268:69: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:273:38: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/routes.py:278:77: B008 Do not perform function call `Depends` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+web_dashboard/backend/security.py:43:27: UP012 [*] Unnecessary UTF-8 `encoding` argument to `encode`
+web_dashboard/backend/security.py:66:21: RUF046 Value being cast to `int` is already an integer
+web_dashboard/backend/services.py:153:88: FURB157 [*] Verbose expression in `Decimal` constructor
+web_dashboard/backend/services.py:154:77: FURB157 [*] Verbose expression in `Decimal` constructor
+web_dashboard/backend/services.py:155:59: FURB157 [*] Verbose expression in `Decimal` constructor
+web_dashboard/backend/services.py:211:5: F841 Local variable `gate` is assigned to but never used
+web_dashboard/backend/services.py:219:37: PERF102 When using only the keys of a dict use the `keys()` method
+web_dashboard/backend/services.py:221:64: FURB157 [*] Verbose expression in `Decimal` constructor
+web_dashboard/backend/services.py:244:93: FURB157 [*] Verbose expression in `Decimal` constructor
+web_dashboard/backend/services.py:248:116: FURB157 [*] Verbose expression in `Decimal` constructor
+web_dashboard/backend/strategy_registry.py:79:95: FURB157 [*] Verbose expression in `Decimal` constructor
+Found 1051 errors.
+[*] 964 fixable with `--fix` (35 unsafe fixes available with `--fix --unsafe-fixes`).
