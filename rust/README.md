@@ -1,11 +1,11 @@
-# Rust Quant Engine (P1 + P2 + P3)
+# Rust Quant Engine (P1 + P2 + P3 + P4)
 
 Incremental Rust core for `crypto_quant_framework`. This workspace does **not**
 replace any Python module; it exposes a compiled extension `crypto_quant_core`
 through PyO3 so the Python research/control layer can share exact numeric and
 event-book primitives with future high-performance Rust pipelines.
 
-## Workspace layout (P1 + P2 + P3)
+## Workspace layout (P1 + P2 + P3 + P4)
 
 | Crate | Responsibility |
 | --- | --- |
@@ -16,11 +16,13 @@ event-book primitives with future high-performance Rust pipelines.
 | `quant-gateway` (P2) | Shared gateway infrastructure: validated config, bounded drop-counting event queue, integer exponential backoff, weight token bucket with 429 penalty, connection/heartbeat state machine, loopback `testkit` mock WS/HTTP servers |
 | `quant-binance` (P2) | Binance USD-M Futures **public** market data: `exchangeInfo` symbol index, REST depth snapshot + weight accounting, WS depth/trade/aggTrade/bookTicker/markPrice parsing, `U`/`u`/`pu` synchroniser with gap recovery and resnapshot, reconnect, Criterion bench |
 | `quant-hyperliquid` (P2) | Hyperliquid **public** market data: `/info` metadata, WS `l2Book` full-snapshot replacement, `trades`, `activeAssetCtx`, subscribe envelope, ping/pong heartbeat, error-frame reconnect/resubscribe, REST `/info` client, HIP-3 naming TODO, Criterion bench |
-| `apps/market-gateway` (P2) | CLI for public market data (live or fixture replay), JSON summary to stdout, logs to stderr; static audit test proves no credentials/signing/trading endpoints |
+| `apps/market-gateway` (P2, IPC in P4) | CLI for public market data (live or fixture replay), JSON summary to stdout, logs to stderr; static audit test proves no credentials/signing/trading endpoints; optional `--ipc-transport ring|shm|uds` output to `quant-ipc` |
 | `quant-ipc` (P3) | IPC transport layer: 28-byte wire frame + MessagePack `EventEnvelope` codec, `Transport`/`TransportPublisher`/`TransportSubscriber` traits, in-process SPSC ring (`rtrb`), cross-process shared memory (`iceoryx2 0.11`), UDS fallback, explicit drop/gap accounting, `SignalGate` for gap/connection/transport-gap signal suppression, `TransportMetrics`, Criterion benchmarks, integration tests |
 | `apps/ipc-bench` (P3) | Benchmark CLI for `ring`/`shm`/`uds`: two-process orchestration, JSON reports with throughput, P50/P95/P99/P99.9 latency, RSS, drops/gaps; double-process integration tests |
+| `quant-storage` (P4) | Parquet data foundation: raw `EventEnvelope` JSON layer + standardized tables (`orderbook_snapshots`, `orderbook_snapshot_levels`, `orderbook_deltas`, `orderbook_delta_levels`, `trades`, `funding`, `candles`, `open_interest`, `liquidations`, `instrument_metadata`, `connection_state`, `gaps`), hive partitions `venue/market_type/symbol/date/hour`, deterministic `event_id` dedup, schema evolution, Arrow reader and DuckDB query engine, Criterion bench |
+| `apps/storage-sink` (P4) | CLI consuming `shm`/`uds` IPC events and writing raw + standardized Parquet through `quant-storage`, JSON summary, ready-file/events/done-file stop rules, double-process e2e tests |
 
-Later phases add `quant-storage`, `quant-features`,
+Later phases add `quant-features`,
 `quant-backtest`, `quant-oms`, `quant-ems`, `quant-risk`, `quant-metrics`, and
 further apps — see `docs/RUST_MIGRATION_PLAN.md`.
 
@@ -135,6 +137,52 @@ cargo run --release --manifest-path rust/Cargo.toml -p ipc-bench -- \
 
 # Criterion benches (ring roundtrip, codec, SignalGate)
 cargo bench --manifest-path rust/Cargo.toml -p quant-ipc --bench ipc_bench
+cargo bench --manifest-path rust/Cargo.toml -p quant-storage --bench storage_bench
+```
+
+## P4 data foundation (`quant-storage` + `storage-sink` + gateway IPC)
+
+Scope is **local IPC + local Parquet files only**: no network listeners, no
+credentials, no trading paths. See `docs/p4/DESIGN.md` for schema, partitioning,
+dedup/evolution semantics and `docs/p4/BENCH.md` for measurements.
+
+- **Gateway -> IPC**: `market-gateway` accepts `--ipc-transport ring|shm|uds`,
+  `--ipc-endpoint`, `--ipc-capacity`, `--ipc-max-frame-bytes`,
+  `--ipc-ready-file`, `--ipc-ready-timeout-secs`, `--ipc-flush-timeout-secs`.
+  Events that reach the local queue consumer are wrapped via
+  `quant_ipc::envelope_from_event(seq, event)` and published; the JSON summary
+  gains an optional `ipc` object (`published/dropped/publish_errors/...`), and
+  ring mode drains internally and reports `received/missing_events/transport_gaps`.
+- **`quant-events`** now also models `OpenInterestEvent`, `LiquidationEvent`,
+  and `InstrumentMetadataEvent` (validated, serialized, golden-test friendly).
+- **`quant-storage`**: every `EventEnvelope` is validated, assigned a
+  deterministic `event_id` (local receive/processing/monotonic clocks excluded),
+  deduplicated across batches and store reopens, and written to:
+  - `raw/venue=.../market_type=.../symbol=BASE-QUOTE/date=YYYY-MM-DD/hour=HH/part-*.parquet`
+    with `event_id, schema_version, kind, envelope_json`;
+  - `standardized/<table>/...` with the same hive partitions and typed columns
+    (`Decimal128(38,18)` for prices/quantities/rates, `timestamp_ms` +
+    nanosecond bases, `event_id`, `envelope_sequence`, `native_symbol`).
+  `trades` demonstrates schema evolution (v1 without `trade_id` reads as null;
+  future versions are rejected). `DuckDbEngine` and Python `DuckDBQueryEngine`
+  can both query the layout with `read_parquet(..., hive_partitioning=true)`.
+- **`storage-sink`**: consumes `shm`/`uds` IPC events and writes them through
+  `quant-storage`, printing one JSON summary line to stdout.
+
+```bash
+# Gateway fixture replay over UDS into storage-sink (consumer first)
+cargo run --release --manifest-path rust/Cargo.toml -p storage-sink -- \
+  --transport uds --endpoint /tmp/qipc_demo.sock --root /tmp/p4_out \
+  --ready-file /tmp/qipc_ready --events 330 --timeout-secs 20 &
+cargo run --release --manifest-path rust/Cargo.toml -p market-gateway -- \
+  --venue binance-usdm --fixture-dir fixtures/p2/binance_usdm \
+  --ipc-transport uds --ipc-endpoint /tmp/qipc_demo.sock \
+  --ipc-capacity 4096 --ipc-max-frame-bytes 131072
+
+# Ingest the committed P4 sample and query with Python DuckDB
+cargo run --manifest-path rust/Cargo.toml -p quant-storage --example ingest -- \
+  --input fixtures/p4/sample_events.jsonl --root /tmp/p4_sample
+uv run pytest tests/test_rust_parquet_interop.py -q
 ```
 
 ## Build and test
@@ -149,6 +197,7 @@ cargo audit --file rust/Cargo.lock
 # Real Criterion measurements (writes target/criterion/)
 cargo bench --manifest-path rust/Cargo.toml -p quant-orderbook
 cargo bench --manifest-path rust/Cargo.toml -p quant-ipc --bench ipc_bench
+cargo bench --manifest-path rust/Cargo.toml -p quant-storage --bench storage_bench
 
 # Python extension and cross-language parity
 uv sync --extra dev
@@ -201,4 +250,6 @@ submission, no credentials, and no live trading paths. P2 adds **public market
 data only** (no API keys, signing, or order endpoints; enforced by
 `apps/market-gateway/tests/public_only_audit.rs`). P3 adds **local IPC only**
 (ring/shared memory/Unix domain sockets; no network sockets, no credentials, no
-trading paths). Real trading remains out of scope for all phases.
+trading paths). P4 adds **local Parquet storage and local IPC sink only**
+(no network listeners, no credentials, no trading paths). Real trading remains
+out of scope for all phases.

@@ -2,13 +2,17 @@
 
 Versioned `EventEnvelope` (`schema_version` + stream sequence) and tagged
 `MarketEvent`: `OrderBookSnapshot`, `OrderBookDelta` (Binance `U`/`u`/`pu`),
-`TradeTick`, `FundingEvent`, `Candle`, `ConnectionStateEvent`, and `GapEvent`.
+`TradeTick`, `FundingEvent`, `Candle`, `ConnectionStateEvent`, `GapEvent`,
+`OpenInterestEvent`, `LiquidationEvent`, and `InstrumentMetadataEvent`.
 
 Constructors validate timestamp bases, symbol fields, positive snapshot prices
 and quantities, best-first sorted non-duplicate snapshot levels, positive delta
 prices with non-negative delta quantities, and update id ranges (`U >= 1`,
 `u >= U`). Snapshot values always have `is_snapshot=True`; set `purge` on a delta
-via `with_purge` (or the PyO3 constructor argument).
+via `with_purge` (or the PyO3 constructor argument). Open interest and its
+optional notional cannot be negative; liquidation price/quantity must be
+positive; instrument metadata requires non-empty `status`/`source` and positive
+optional sizes/tick size (non-negative max leverage).
 
 Serde `Deserialize` decodes raw fields without invoking constructors; callers
 receiving untrusted JSON must call `validate()`. `EventEnvelope::validate()`

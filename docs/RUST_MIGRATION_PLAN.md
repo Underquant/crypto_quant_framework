@@ -2,7 +2,7 @@
 
 > 本文件是 Phase 0 交付的迁移规划，基于 `c282d335ad82968293d2a4a1c90088645ea9cf58` 的实测审计结果。
 > 方案原则：**渐进式替换、双语言兼容、禁止推倒重写、默认仅公开行情/历史回放/模拟交易**。
-> 当前状态：**P0 已完成；P1、P2、P3 已在 `feature/rust-quant-engine` 分支完成并通过全套质量门禁（实测记录见 §9）**。
+> 当前状态：**P0 已完成；P1、P2、P3、P4 已在 `feature/rust-quant-engine` 分支完成并通过全套质量门禁（实测记录见 §9）**。
 
 ## 1. 迁移目标与边界
 
@@ -85,7 +85,7 @@ Python 构建集成：使用 `maturin develop` 本地编译 Arm64 扩展，模�
 | **P1 Rust 核心基础设施** | `rust/` workspace：`quant-core`/`quant-events`/`quant-orderbook`/`quant-py`；PyO3 映射 `core/` | `cargo fmt --check`、`cargo clippy -D warnings`、`cargo test`、`cargo audit`、`uv run pytest tests/ -v`、跨语言一致性测试通过 | **已完成**（见 §9） |
 | **P2 交易所行情网关** | Rust Tokio 网关；Binance REST snapshot + WS delta + U/u/pu 校验 + Gap 恢复；Hyperliquid L2 snapshot replacement + heartbeat + HIP-3 映射预研；有界队列、指数退避、断连失效事件 | 官方接口文档核查记录；录制 fixture 回放单测；重连/缺口/限速集成测试；仅公开行情 | 已完成（见 §9.2；需用户确认/后续事项见 `docs/p2/TODO.md`） |
 | **P3 共享内存 IPC** | Transport trait；进程内 SPSC ring；跨进程共享内存；UDS fallback；Gap Event 与信号抑制 | 双进程集成测试；Criterion 真实吞吐/P50/P95/P99/P99.9/内存/丢事件报告；macOS ARM64 验证 | 已完成（见 §9.3；设计与基准见 `docs/p3/DESIGN.md`、`docs/p3/BENCH.md`，待确认事项见 `docs/p3/TODO.md`） |
-| **P4 数据底座** | Arrow/Parquet 标准化落盘与 schema evolution；原始/标准化分离；DuckDB 查询；venue/market_type/symbol/date/hour 分区 | 完整性、去重、回放一致性与 DuckDB 查询测试；至少覆盖 snapshot/delta/trade/funding/OI/liq/metadata/connection_state | 待开始 |
+| **P4 数据底座** | Arrow/Parquet 标准化落盘与 schema evolution；原始/标准化分离；DuckDB 查询；venue/market_type/symbol/date/hour 分区 | 完整性、去重、回放一致性与 DuckDB 查询测试；至少覆盖 snapshot/delta/trade/funding/OI/liq/metadata/connection_state | 已完成（见 §9.4；设计与基准见 `docs/p4/DESIGN.md`、`docs/p4/BENCH.md`，待确认事项见 `docs/p4/TODO.md`；含 `market-gateway` IPC 接入与 `quant-events` 三类新事件） |
 | **P5 订单流特征** | `quant-features` 增量 OFI/Multi-Level OFI/OBI/Microprice/CVD/Trade Imbalance/Spread/Depth Imbalance/Realized Vol/Slope/Liquidity Withdrawal/Cross-Venue Lead-Lag/Funding Z-score/OI Delta；100ms–15min 周期 | 离线批处理与在线增量结果一致；无 look-ahead 测试；PyO3 绑定 | 待开始 |
 | **P6 事件驱动回测** | `quant-backtest`：确定性时钟、延迟/费用/队列位置/部分成交/拒单/滑点/资金费率/保证金/仓位与 PnL；跨所事件对齐与双腿延迟；与 Python `backtest/` 对照 | 可重复回放哈希一致；与 Python 基线差异可解释；PnL/风险指标完整；不宣称策略盈利能力 | 待开始 |
 | **P7 五大量化策略** | 统一 Strategy trait；按方案顺序实现 CEX-DEX 跨市场套利、中频订单流 Alpha、动态 Funding 套利、RWA 永续、截面多因子 | 独立配置/测试/历史事件回放/成本模型/风险约束/样本外验证/PnL attribution | 待开始 |
@@ -111,7 +111,7 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 - `rust-arm64` job：`macos-14` ARM64，执行 `cargo fmt`、`cargo clippy -D warnings`、`cargo test`、`cargo audit`、Python 3.12 的 PyO3 跨语言一致性测试；
 - 新增/改动文件已加 `mypy --strict` 门禁（避免被存量 883 错误阻塞，同时防止新债务）。
 
-后续阶段待补：`macos-15` 矩阵、交易所行情解析 fixture 测试、IPC 跨进程测试、回测可重复性测试、`cargo-deny` 许可证白名单。
+后续阶段待补：`macos-15` 矩阵、`cargo-deny` 许可证白名单、回测可重复性测试；P3/P4 新增的 IPC 双进程与 `storage-sink` 端到端测试、`quant-storage` DuckDB 依赖构建配置尚未写入 `.github/workflows/ci.yml`（本地实跑通过，CI 接入登记在 `docs/p4/TODO.md`）。
 
 ## 7. 进入 P1 的前置阻塞项
 
@@ -129,6 +129,7 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 - 若 P3 `iceoryx2` 在 macOS ARM64 上的跨进程共享内存行为或兼容性不满足要求，按方案降级到 UDS fallback，不得静默丢事件。
   - 结论（P3 收口）：`iceoryx2 0.11` 在 macOS 26.5.2 ARM64 上双进程 `publish_subscribe::<[u8]>` 实测通过（往返、满缓冲丢弃可观测、配置不匹配拒绝、坏帧跳过），未触发降级；UDS fallback 仍按计划同时交付并验证。`kill -9` 崩溃后残留服务清理与 Linux 验证登记在 `docs/p3/TODO.md`。
 - 若 P6 复用 NautilusTrader/HftBacktest 的集成成本高于自研最小事件循环，需在进入 P7 前提交书面对比与基准结果。
+  - P4 结论：`arrow/parquet 60.3.0` 与 `duckdb 1.20001.0` 在本机 `aarch64-apple-darwin` 构建/运行通过；因三者声明 MSRV 1.88，workspace `rust-version` 由 1.85 调整为 1.88（未在 1.88 编译器实测，登记 `docs/p4/TODO.md`）；DuckDB 默认 `download-lib` 首次构建需网络。落盘正确性（含跨重启去重、v1→v2 schema evolution、DuckDB/Python 互操作）已实测；长时 soak、compaction/保留策略、多写者并发与 CI 接入登记在 `docs/p4/TODO.md`，不阻塞进入 P5。
 - 任何阶段出现真实资金交易路径、凭证泄露或测试结果伪造，立即停止并回滚。
 
 ## 9. P1 实测完成记录
@@ -225,3 +226,41 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 8. **RSS 读取**：沙箱中 `ps` 被拒，改用安全的 `memory-stats` crate（`physical_mem / 1024`），不引入 `libc`/`unsafe`；`ipc-bench` 测试恒断言两端 RSS > 0。
 
 未闭环/需确认事项统一登记在 `docs/p3/TODO.md`（推送与合并、远端 CI、MSRV、`market-gateway` 接入 IPC、iceoryx2 `kill -9` 崩溃恢复、长时 soak、Linux 验证、异步适配、UDS 重连、SignalGate 跨所联动、大快照/UDS 延迟优化候选等）。
+
+## 9.4 P4 实测完成记录（数据底座 + market-gateway IPC 接入）
+
+- 分支：`feature/rust-quant-engine`（本地提交，未推送 `main`；推送/合并/远端 CI/MSRV/长时验证等待确认项见 `docs/p4/TODO.md`）
+- 范围：`quant-events` 新增 `OpenInterestEvent`/`LiquidationEvent`/`InstrumentMetadataEvent`（含校验与单测）；`market-gateway` 新增 IPC 输出（`--ipc-transport ring|shm|uds`、`--ipc-endpoint/capacity/max-frame-bytes/ready-file/ready-timeout-secs/flush-timeout-secs`、`IpcSummary`、ring 内置 drainer、ready-file 握手；旧 `run_*`/`spawn_consumer` 签名不变）；新 crate `quant-storage`（13 张表、hive 分区、raw/标准化双写、确定性 `event_id` 去重、v1→v2 schema evolution、DuckDB 查询、Criterion bench、ingest 示例）；新 app `storage-sink`（消费 shm/uds IPC 事件写 Parquet）；端到端与 Python 互操作测试；**未接真实交易、未做 P5 特征/回测**。
+- 实测记录时间：2026-12-31；环境 macOS 26.5.2（25F84）ARM64 / Apple M1 Pro / 32 GB；工具链 `rustc 1.101.0 (aarch64-apple-darwin)` / `cargo-audit 0.23.0`
+- 新增 workspace 成员：`rust/crates/quant-storage`、`rust/apps/storage-sink`；新增依赖 `arrow 60.3.0`、`parquet 60.3.0`（snap/zstd）、`duckdb 1.20001.0`（默认 `download-lib` 预编译库，首次构建需网络；本机无 cmake 也可构建）、`tempfile 3`（dev）等；workspace `rust-version` 由 `1.85` 调整为 `1.88`（arrow/parquet/duckdb 声明 MSRV；未在 1.88 编译器实测）；全 workspace 仍 `#![forbid(unsafe_code)]`
+- 设计与基准文档：`docs/p4/DESIGN.md`（交付物、gateway IPC 参数与 JSON 形状、quant-storage 存储模型/13 表/分区/精度/去重/evolution/DuckDB、storage-sink 参数与语义、端到端验收、已知限制）、`docs/p4/BENCH.md`（5 项 Criterion + ingest 示例 + 端到端实测与口径）、`docs/p4/TODO.md`（A 类待确认 + B 类后续 + 前序遗留 C 类）
+
+| 门禁 | 实测结果 |
+| --- | --- |
+| `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` | 通过 |
+| `cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings` | 通过，0 错误 0 警告 |
+| `cargo test --manifest-path rust/Cargo.toml --workspace` | **310 passed, 0 failed, 0 ignored**（P3 211 + `quant-events` 新增 2 + `market-gateway` `ipc_integration` 10 + `quant-storage` 42 单测 + 40 集成（api_surface 5 / dedup 8 / duckdb 5 / evolution 8 / replay 3 / roundtrip 11）+ 1 doctest + `storage-sink` `end_to_end` 4；`market-gateway` 合计 17：4 cli + 10 ipc + 3 audit） |
+| `cargo audit --file rust/Cargo.lock` | 415 crate dependencies，0 漏洞，1 条允许告警（`chrono 0.4.46` unmaintained，RUSTSEC-2026-0543，退出码 0；P3 为 343 deps，新增 arrow/parquet/duckdb 相关依赖无新告警） |
+| `cargo bench -p quant-storage --bench storage_bench -- --warm-up-time 1 --measurement-time 2` | 5 项实跑：`event_id/trade_tick` ≈490 ns；`convert_envelope_only` ≈1.57 µs；`build_batch_from_rows` ≈2.86 µs；`convert_envelope_and_build_batch` ≈5.65 µs；`write_read_1000_trades` ≈5.76 ms（≈173.5 Kelem/s）；上一轮为 490 ns/1.63 µs/2.94 µs/6.06 µs/5.93 ms（167–169 Kelem/s），差异 2–5% 属未隔离环境波动（见 `docs/p4/BENCH.md` §3） |
+| `cargo run --release -p quant-storage --example ingest -- --input fixtures/p4/sample_events.jsonl --root ...` | `{"duplicates":0,"events":13,"files":19,"rows":32,"stored":13}`（raw 4 文件 + 标准化 15 文件；重跑 `duplicates=13`），生成 `fixtures/p4/parquet_sample/`（19 文件 112K） |
+| `market-gateway` IPC 集成测试 | `ipc_integration` 10 项：ring CLI 330 发布/0 丢/closed；无 IPC 基线 JSON 无 `ipc` 键；UDS 双进程 seq 1..=330 连续且 `missing_before=0`、覆盖 snapshot/delta/trade/funding；SHM 双进程 ready-file + 330 事件；shm 缺 endpoint、uds 空 endpoint、`--ipc-capacity 0`、`--ipc-max-frame-bytes 16`、ready-file 超时均被拒绝；确定性丢弃单测（capacity 1 + 无效 Candle：published=2/dropped=1/conversion_errors=1，env seq 1→4、transport seq 1→3、missing_before=1，drop 后 Closed）；`ipc_integration` 连跑 5 次无 flakes |
+| `storage-sink` 端到端测试 | `end_to_end` 4 项：UDS 330 事件 gateway→IPC→sink→Parquet（gateway published=330/dropped=0/publish_errors=0/conversion_errors=0；sink received=330/stored=330/duplicates=0/raw_rows_written=330/stop_reason="closed"/missing=0/gaps=0/errors=0；落盘 raw 330、snapshots 1、snapshot levels 2000、deltas 130、delta levels 10796、trades 184、funding 15，逐表与 raw 层推导期望一致且 trades 分区路径匹配；第二轮同 root 回放 stored=0/duplicates=330/raw_rows=0/rows=0/files=0 且行数不变）；SHM 330 事件（published=330/dropped=0；sink received=330/stored=330/stop_reason="event_limit"；行数一致）；参数校验 2 项；debug 连跑 3 次、release 运行均 4/4 通过（release 测试执行段 ≈0.17 s） |
+| Python 互操作 | `uv run --no-sync pytest tests/test_rust_parquet_interop.py -q` **7 passed**：DuckDB 读 hive 分区与 Decimal 精确值、`DuckDBQueryEngine.query_time_window` 兼容、snapshot levels join/delta、12 张标准化表行数与字段（含 OI/liq/metadata/connection_state/candle/gap）、raw 层 13 行 kind 计数与 `envelope_json` 可还原且 `event_id` 唯一、物理分区路径；`ruff check` 通过、`mypy --strict` 无新增错误 |
+| `uv run pytest tests/ -q -m "not live" --basetemp=/tmp/p4_pytest_tmp` | **638 passed, 8 deselected, 1 warning**（P3 基线 631 + 7 项 Rust Parquet 互操作） |
+| `TMPDIR=/tmp uv run --no-sync mypy .` | **883 errors in 94 files**（与 P0–P3 基线持平；checked 222 source files） |
+
+关键实现决策与实测修正：
+
+1. **事件模型扩展**：`MarketEvent` 增至 10 个变体（新增 `OpenInterest`/`Liquidation`/`InstrumentMetadata`），校验在构造/`validate()` 层强制非负/正数/非空约束；`market-gateway` `EventSummary` 同步新增 3 个计数器，`AppSummary.ipc` 用 `skip_serializing_if` 保持无 IPC 场景 JSON 形状不变。
+2. **gateway IPC 接入**：`IpcOutput` 包装 `Box<dyn TransportPublisher>`，`next_sequence` 从 1 递增；`Delivered` 计 published，`Dropped(QueueFull)` 计 dropped + warn，编码/转换错误计 conversion_errors（不消耗 transport seq 由 transport 层保证），`Err` 计 publish_errors（`Closed` 置 closed）+ warn 但本地消费循环继续排空不中断；`flush(timeout)` 记录 `flush_error`；ring 内置 std drainer 线程（`recv_timeout(5ms)` 直到 Closed）并在 `IpcSummary` 填 `received/missing_events/transport_gaps/decode_errors/closed`，shm/uds 由外部 sink 统计故省略这三类字段。构造/握手错误（缺 endpoint、容量/帧非法、SHM 配置不匹配、UDS connect 超时、ready 超时）在 adapter 启动前返回错误并以非零码退出；stdout 仅一行 JSON。
+3. **存储模型**：13 种 `TableKind`；目录 `<root>/{raw|standardized}/<table>/venue=<v>/market_type=<SPT|LINEAR_PERPETUAL>/symbol=<BASE-QUOTE>/date=<YYYY-MM-DD>/hour=<HH>/part-<unix_nanos>-<counter>.parquet`，分区列只存在目录名（hive），不写入文件列；全局 `ConnectionStateEvent` 分区 `venue=_global/market_type=_none/symbol=_global`；raw 层列为 `event_id, schema_version, kind, envelope_json`（`kind` 为大写事件名），标准化层公共列 + 各类型专属列；每次 `append` 双写 raw + 标准化（可配置关闭 raw）。
+4. **确定性 `event_id` 与去重**：128-bit FNV-1a（32 hex）基于业务字段（类型、instrument canonical、exchange ts、变体字段），**排除** receive/processing/monotonic 时钟与 envelope sequence，保证重复回放/重连重收产生同 id；`ParquetStore::open` 扫描已有 parquet 的 `event_id` 列恢复 seen 集合实现跨重启去重；`StorageConfig.dedup` 默认开启，`AppendOutcome::{Stored, Duplicate}`；确定性 trade_id/event_id 在 bench 中约 490 ns。
+5. **金额精度**：统一 `Decimal128(38,18)`；规范化后 scale>18 返回 `UnsupportedDecimalPrecision`、|值|≥10^38 返回 `DecimalOverflow`，且检查在 `convert_envelope` 前置完成，坏事件不会写入 raw 层；`decimal_from_storage` 反向还原。
+6. **Schema evolution**：parquet 自定义元数据 `quant.table` + `quant.schema_version`（当前 v2，legacy v1）；`version<=CURRENT` 按当前 schema 投影并给缺失可空列填 NULL；`version>CURRENT` 返回 `UnsupportedSchemaVersion`；无元数据旧文件按 v1 处理；trades v1（无 `trade_id`）→ v2（新增可空 `trade_id`）演示演进，测试手工写 v1/v99 文件验证补齐与拒绝；DuckDB `union_by_name=true` 支持混合读 v1/v2。
+7. **写入原子性**：临时文件 + rename；某组写失败时不丢弃缓冲（保留可重试）；`flush()` 空缓冲返回零报告；`append_envelope` 在修改任何状态前完成全部可失败转换。
+8. **DuckDB 实测细节**：`duckdb 1.20001.0` 默认 `libduckdb-sys/download-lib` 预编译库，本机无 cmake 可构建（首次约 2 分钟）；hive `date=` 被 DuckDB 2.0.1 推断为 `DATE`（SQL 需 `CAST(date AS VARCHAR)`），`hour` 为 VARCHAR；空表无 parquet 文件时 DuckDB 读会报错，需先用 `list_files`/`table_row_counts` 判断；Decimal CAST VARCHAR 显示 18 位小数。
+9. **storage-sink 语义**：`--transport shm|uds` 双进程；`SubscriberHandle` 持有 transport 防止提前 unlink/stop；`recv_timeout(25ms)` 循环，`missing_before>0` 计 `transport_gaps/missing_events` + warn；`Closed` 为 UDS 正常停止（`stop_reason="closed"`），其他 transport 错误计 `transport_errors` + `first_error` 并以 `stop_reason="transport_error"` 停止；SHM 需 `--events` 或 `--done-file`（无对端关闭信号，缺省报错退出），收满计 `event_limit`，done-file 且队列空计 `done_file`；超时计 `storage_errors` 非零退出；结束前 `store.flush()`；`storage_errors>0 || transport_errors>0` 非零退出但仍尽力输出 JSON；tracing 写 stderr。
+10. **端到端测试修正**：测试 fixture 路径最初少算一级 `..` 指向 `rust/fixtures` 导致 gateway 读取 `rest_exchange_info.json` 失败，修正为仓库根；`table_row_counts` 返回全部 13 张表（含 0 行表）而期望表只含非零项，改为逐表比对 + 断言未列出的表为 0。
+11. **MSRV 调整**：`arrow 60.3.0`/`parquet 60.3.0`/`duckdb 1.20001.0` 声明 `rust-version = "1.88"`，workspace `rust-version` 从 `"1.85"` 改为 `"1.88"`；未安装 1.88 工具链实测，登记 `docs/p4/TODO.md` A 类。
+
+未闭环/需确认事项统一登记在 `docs/p4/TODO.md`：A 类待确认（推送/PR、合并 `main`、远端 CI、`ci.yml` 接入 P4 新 crate/DuckDB 构建、MSRV 1.88 实测、长时 soak、compaction/retention）；B 类后续（适配器产出 OI/清算/metadata、raw 层保存交易所原始帧、schema evolution 高级形态、DuckDB 依赖构建/合规、多写者并发、Linux/Windows 验证、从 raw 重建/compaction CLI、与 Python 旧 Parquet 布局统一）；前序 P3-TODO-06（gateway 接入 IPC）已在 P4 解决，P3/P2 其余遗留仍有效。

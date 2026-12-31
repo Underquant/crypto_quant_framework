@@ -1,0 +1,32 @@
+[package]
+name = "quant-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "P4 data foundation: Arrow/Parquet standardized market-data storage, raw layer, partitioning, dedup, schema evolution and DuckDB queries"
+
+[dependencies]
+arrow.workspace = true
+chrono.workspace = true
+duckdb.workspace = true
+parquet.workspace = true
+quant-core.workspace = true
+quant-events.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+tempfile.workspace = true
+
+[[bench]]
+name = "storage_bench"
+harness = false
+
+[lints]
+workspace = true

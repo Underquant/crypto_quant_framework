@@ -183,6 +183,134 @@ pub struct FundingEvent {
     pub next_funding_time: Option<TimestampNs>,
 }
 
+/// Open interest update for a derivative instrument.
+///
+/// `open_interest` is expressed in the venue's native unit (base quantity or
+/// contracts); `open_interest_value` is the optional quote-currency notional.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenInterestEvent {
+    pub symbol: InstrumentId,
+    pub timestamp: EventTimestamps,
+    pub open_interest: Decimal,
+    pub open_interest_value: Option<Decimal>,
+}
+
+impl OpenInterestEvent {
+    pub fn validate(&self) -> Result<()> {
+        self.symbol.validate()?;
+        self.timestamp.validate()?;
+        if self.open_interest.is_sign_negative() {
+            return Err(QuantError::InvalidEvent(
+                "open interest cannot be negative".into(),
+            ));
+        }
+        if let Some(value) = self.open_interest_value {
+            if value.is_sign_negative() {
+                return Err(QuantError::InvalidEvent(
+                    "open interest value cannot be negative".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Forced liquidation event from a derivatives venue.
+///
+/// `side` is the side of the liquidation order (`Buy` = forced buy / short
+/// liquidation, `Sell` = forced sell / long liquidation).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LiquidationEvent {
+    pub symbol: InstrumentId,
+    pub timestamp: EventTimestamps,
+    pub side: TickSide,
+    pub price: Price,
+    pub quantity: Quantity,
+    pub liquidation_id: Option<String>,
+}
+
+impl LiquidationEvent {
+    pub fn validate(&self) -> Result<()> {
+        self.symbol.validate()?;
+        self.timestamp.validate()?;
+        if !self.price.is_positive() {
+            return Err(QuantError::InvalidEvent(
+                "liquidation price must be positive".into(),
+            ));
+        }
+        if !self.quantity.is_positive() {
+            return Err(QuantError::InvalidEvent(
+                "liquidation quantity must be positive".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Instrument metadata / contract-specification snapshot.
+///
+/// New optional fields may be added over time; readers must treat them as
+/// nullable and ignore unknown serialized fields (see P4 schema evolution).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstrumentMetadataEvent {
+    pub symbol: InstrumentId,
+    pub timestamp: EventTimestamps,
+    /// Venue-native listing status, e.g. `"TRADING"` or `"active"`.
+    pub status: String,
+    pub tick_size: Option<Price>,
+    pub lot_size: Option<Quantity>,
+    pub contract_size: Option<Quantity>,
+    pub max_leverage: Option<Decimal>,
+    /// Where this metadata came from, e.g. `"binance_exchange_info"`.
+    pub source: String,
+}
+
+impl InstrumentMetadataEvent {
+    pub fn validate(&self) -> Result<()> {
+        self.symbol.validate()?;
+        self.timestamp.validate()?;
+        if self.status.trim().is_empty() {
+            return Err(QuantError::InvalidEvent(
+                "instrument metadata status must not be empty".into(),
+            ));
+        }
+        if self.source.trim().is_empty() {
+            return Err(QuantError::InvalidEvent(
+                "instrument metadata source must not be empty".into(),
+            ));
+        }
+        if let Some(tick_size) = self.tick_size {
+            if !tick_size.is_positive() {
+                return Err(QuantError::InvalidEvent(
+                    "instrument metadata tick_size must be positive".into(),
+                ));
+            }
+        }
+        if let Some(lot_size) = self.lot_size {
+            if !lot_size.is_positive() {
+                return Err(QuantError::InvalidEvent(
+                    "instrument metadata lot_size must be positive".into(),
+                ));
+            }
+        }
+        if let Some(contract_size) = self.contract_size {
+            if !contract_size.is_positive() {
+                return Err(QuantError::InvalidEvent(
+                    "instrument metadata contract_size must be positive".into(),
+                ));
+            }
+        }
+        if let Some(max_leverage) = self.max_leverage {
+            if max_leverage.is_sign_negative() {
+                return Err(QuantError::InvalidEvent(
+                    "instrument metadata max_leverage cannot be negative".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Candle {
     pub symbol: InstrumentId,
@@ -251,6 +379,9 @@ pub enum MarketEvent {
     Candle(Candle),
     ConnectionState(ConnectionStateEvent),
     Gap(GapEvent),
+    OpenInterest(OpenInterestEvent),
+    Liquidation(LiquidationEvent),
+    InstrumentMetadata(InstrumentMetadataEvent),
 }
 
 impl MarketEvent {
@@ -264,6 +395,9 @@ impl MarketEvent {
             Self::Candle(e) => Some(&e.symbol),
             Self::ConnectionState(e) => e.symbol.as_ref(),
             Self::Gap(e) => Some(&e.symbol),
+            Self::OpenInterest(e) => Some(&e.symbol),
+            Self::Liquidation(e) => Some(&e.symbol),
+            Self::InstrumentMetadata(e) => Some(&e.symbol),
         }
     }
 
@@ -275,6 +409,9 @@ impl MarketEvent {
             Self::TradeTick(e) => Some(&e.timestamp),
             Self::FundingEvent(e) => Some(&e.timestamp),
             Self::ConnectionState(e) => Some(&e.timestamp),
+            Self::OpenInterest(e) => Some(&e.timestamp),
+            Self::Liquidation(e) => Some(&e.timestamp),
+            Self::InstrumentMetadata(e) => Some(&e.timestamp),
             // Candle carries domain open/close times and Gap carries detected_at;
             // the four-basis envelope timestamps live on `EventEnvelope::timestamps`.
             Self::Candle(_) | Self::Gap(_) => None,
@@ -318,6 +455,9 @@ impl MarketEvent {
                 }
                 Ok(())
             }
+            Self::OpenInterest(e) => e.validate(),
+            Self::Liquidation(e) => e.validate(),
+            Self::InstrumentMetadata(e) => e.validate(),
         }
     }
 }
@@ -516,5 +656,75 @@ mod tests {
 
     fn level(price: &str, qty: &str) -> OrderBookLevel {
         OrderBookLevel::new(Price::new(dec(price)), Quantity::new(dec(qty)))
+    }
+
+    #[test]
+    fn open_interest_liquidation_and_metadata_roundtrip_and_validate() {
+        let oi = MarketEvent::OpenInterest(OpenInterestEvent {
+            symbol: instrument(),
+            timestamp: stamps(),
+            open_interest: dec("12345.678"),
+            open_interest_value: Some(dec("512345678.9")),
+        });
+        let liq = MarketEvent::Liquidation(LiquidationEvent {
+            symbol: instrument(),
+            timestamp: stamps(),
+            side: TickSide::Sell,
+            price: Price::new(dec("42000.50")),
+            quantity: Quantity::new(dec("0.25")),
+            liquidation_id: Some("liq-1".into()),
+        });
+        let meta = MarketEvent::InstrumentMetadata(InstrumentMetadataEvent {
+            symbol: instrument(),
+            timestamp: stamps(),
+            status: "TRADING".into(),
+            tick_size: Some(Price::new(dec("0.10"))),
+            lot_size: Some(Quantity::new(dec("0.001"))),
+            contract_size: Some(Quantity::new(dec("1"))),
+            max_leverage: Some(dec("125")),
+            source: "binance_exchange_info".into(),
+        });
+
+        for event in [oi, liq, meta] {
+            event.validate().expect("valid event");
+            let envelope = EventEnvelope::new(1, stamps(), event).expect("valid envelope");
+            let json = serde_json::to_string(&envelope).expect("serialize");
+            let decoded: EventEnvelope = serde_json::from_str(&json).expect("deserialize");
+            decoded.validate().expect("valid decoded");
+            assert_eq!(decoded, envelope);
+        }
+    }
+
+    #[test]
+    fn new_events_reject_invalid_fields() {
+        let bad_oi = OpenInterestEvent {
+            symbol: instrument(),
+            timestamp: stamps(),
+            open_interest: dec("-1"),
+            open_interest_value: None,
+        };
+        assert!(bad_oi.validate().is_err());
+
+        let bad_liq = LiquidationEvent {
+            symbol: instrument(),
+            timestamp: stamps(),
+            side: TickSide::Buy,
+            price: Price::new(dec("0")),
+            quantity: Quantity::new(dec("1")),
+            liquidation_id: None,
+        };
+        assert!(bad_liq.validate().is_err());
+
+        let bad_meta = InstrumentMetadataEvent {
+            symbol: instrument(),
+            timestamp: stamps(),
+            status: " ".into(),
+            tick_size: None,
+            lot_size: None,
+            contract_size: None,
+            max_leverage: None,
+            source: "binance_exchange_info".into(),
+        };
+        assert!(bad_meta.validate().is_err());
     }
 }

@@ -6,7 +6,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use clap::{Parser, ValueEnum};
@@ -18,6 +18,13 @@ use quant_gateway::{
 use quant_hyperliquid::{HyperliquidConfig, HyperliquidMarketData};
 use serde::Serialize;
 
+mod ipc;
+
+pub use ipc::{
+    wait_for_ready_file, IpcOutput, IpcSettings, IpcSummary, IpcTransportArg, RingDrainSummary,
+    RingDrainer,
+};
+
 /// Error type for the CLI layer.
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
@@ -25,10 +32,14 @@ pub enum AppError {
     Gateway(#[from] GatewayError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+    #[error(transparent)]
+    Ipc(#[from] quant_ipc::IpcError),
     #[error("invalid CLI arguments: {0}")]
     Args(String),
     #[error("task join error: {0}")]
     Join(String),
+    #[error("timed out after {0:?} waiting for the IPC ready file")]
+    ReadyTimeout(Duration),
 }
 
 /// Venue selector.
@@ -84,6 +95,40 @@ pub struct Cli {
     /// Bounded event queue capacity.
     #[arg(long, default_value_t = 4096)]
     pub queue_capacity: usize,
+
+    /// Additionally publish parsed events to a quant-ipc transport.
+    ///
+    /// When omitted, no IPC transport is opened and the summary has no `ipc`
+    /// field. `ring` is fully in-process (an internal drainer receives the
+    /// events); `shm` and `uds` deliver to an external consumer.
+    #[arg(long, value_enum)]
+    pub ipc_transport: Option<IpcTransportArg>,
+
+    /// IPC endpoint: shared-memory service name (`shm`) or socket path (`uds`).
+    ///
+    /// Required for `shm` and `uds`; ignored for `ring`.
+    #[arg(long)]
+    pub ipc_endpoint: Option<String>,
+
+    /// Bounded queue capacity of the IPC transport.
+    #[arg(long, default_value_t = 1024)]
+    pub ipc_capacity: usize,
+
+    /// Maximum encoded IPC frame payload in bytes.
+    #[arg(long, default_value_t = quant_ipc::DEFAULT_MAX_FRAME_BYTES)]
+    pub ipc_max_frame_bytes: usize,
+
+    /// Wait until this path exists before opening the IPC transport.
+    #[arg(long)]
+    pub ipc_ready_file: Option<PathBuf>,
+
+    /// Maximum seconds to wait for `--ipc-ready-file`.
+    #[arg(long, default_value_t = 10)]
+    pub ipc_ready_timeout_secs: u64,
+
+    /// Maximum seconds to wait for buffered IPC frames to flush on shutdown.
+    #[arg(long, default_value_t = 5)]
+    pub ipc_flush_timeout_secs: u64,
 }
 
 /// Parse a comma-separated symbol list, rejecting empty or duplicate entries.
@@ -118,6 +163,9 @@ pub struct EventSummary {
     pub candles: u64,
     pub connection_state_events: u64,
     pub gap_events: u64,
+    pub open_interest_events: u64,
+    pub liquidation_events: u64,
+    pub instrument_metadata_events: u64,
 }
 
 impl EventSummary {
@@ -132,6 +180,9 @@ impl EventSummary {
             MarketEvent::Candle(_) => self.candles += 1,
             MarketEvent::ConnectionState(_) => self.connection_state_events += 1,
             MarketEvent::Gap(_) => self.gap_events += 1,
+            MarketEvent::OpenInterest(_) => self.open_interest_events += 1,
+            MarketEvent::Liquidation(_) => self.liquidation_events += 1,
+            MarketEvent::InstrumentMetadata(_) => self.instrument_metadata_events += 1,
         }
     }
 }
@@ -164,6 +215,9 @@ pub struct AppSummary {
     pub events: EventSummary,
     pub queue: QueueSummary,
     pub elapsed_ms: u64,
+    /// IPC output counters; omitted when `--ipc-transport` was not used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ipc: Option<IpcSummary>,
 }
 
 /// Consume events until all publishers are dropped.
@@ -177,24 +231,91 @@ pub fn spawn_consumer(mut subscriber: EventSubscriber) -> tokio::task::JoinHandl
     })
 }
 
+/// Consume events until all publishers are dropped, forwarding each event to
+/// the optional IPC output, then flush and summarize the IPC side.
+///
+/// Errors from the IPC transport never abort the local drain: drops and
+/// failures are counted in [`IpcSummary`] and logged to stderr.
+pub fn spawn_consumer_with_ipc(
+    mut subscriber: EventSubscriber,
+    mut ipc: Option<IpcOutput>,
+    flush_timeout: Duration,
+) -> tokio::task::JoinHandle<(EventSummary, Option<IpcSummary>)> {
+    tokio::spawn(async move {
+        let mut summary = EventSummary::default();
+        while let Some(event) = subscriber.recv().await {
+            summary.record(&event);
+            if let Some(output) = ipc.as_mut() {
+                if let Err(error) = output.publish_event(&event) {
+                    // `publish_event` already counted and logged the failure.
+                    tracing::debug!(%error, "ipc publish failed; local drain continues");
+                }
+            }
+        }
+        // `finish_summary` flushes and snapshots counters; the publisher is
+        // dropped when this task returns, which closes the transport.
+        let ipc_summary = ipc
+            .as_mut()
+            .map(|output| output.finish_summary(flush_timeout));
+        (summary, ipc_summary)
+    })
+}
+
+/// Construct the optional IPC output for a run.
+fn open_ipc(
+    settings: Option<&IpcSettings>,
+) -> Result<(Option<IpcOutput>, Option<RingDrainer>), AppError> {
+    match settings {
+        Some(settings) => {
+            let (output, drainer) = IpcOutput::from_settings(settings)?;
+            Ok((Some(output), drainer))
+        }
+        None => Ok((None, None)),
+    }
+}
+
+fn flush_timeout_of(settings: Option<&IpcSettings>) -> Duration {
+    settings.map_or(Duration::ZERO, |settings| settings.flush_timeout)
+}
+
+/// Stop the local queue consumer and collect the final summaries.
 async fn finish(
     venue: Venue,
     mode: &'static str,
     publisher: EventPublisher,
-    consumer: tokio::task::JoinHandle<EventSummary>,
+    consumer: tokio::task::JoinHandle<(EventSummary, Option<IpcSummary>)>,
+    ring_drainer: Option<RingDrainer>,
     started: Instant,
 ) -> Result<AppSummary, AppError> {
     let metrics = publisher.metrics().clone();
     drop(publisher);
-    let events = consumer
+    let (events, mut ipc) = consumer
         .await
         .map_err(|error| AppError::Join(error.to_string()))?;
+    // The consumer task owned the IPC publisher and dropped it on return, so
+    // the ring drainer observes `Closed` and exits; fold its counters in.
+    if let (Some(drainer), Some(summary)) = (ring_drainer, ipc.as_mut()) {
+        let drained = drainer.join();
+        summary.received = Some(drained.received);
+        summary.missing_events = Some(drained.missing_events);
+        summary.transport_gaps = Some(drained.transport_gaps);
+        summary.decode_errors = Some(drained.decode_errors);
+        summary.closed = summary.closed || drained.closed;
+        tracing::info!(
+            received = drained.received,
+            missing_events = drained.missing_events,
+            transport_gaps = drained.transport_gaps,
+            closed = drained.closed,
+            "ring ipc drainer finished"
+        );
+    }
     Ok(AppSummary {
         venue: venue.name(),
         mode,
         events,
         queue: QueueSummary::from(&metrics),
         elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        ipc,
     })
 }
 
@@ -204,9 +325,25 @@ pub async fn run_replay(
     fixture_dir: &Path,
     queue_capacity: usize,
 ) -> Result<AppSummary, AppError> {
+    run_replay_with_ipc(venue, fixture_dir, queue_capacity, None).await
+}
+
+/// Like [`run_replay`], optionally publishing every parsed event to a `quant-ipc` transport.
+///
+/// If IPC construction fails (invalid configuration, missing endpoint, shm
+/// service mismatch, UDS connect timeout, ...), the error is returned before
+/// any fixture is read. `IpcSettings::ready_file` is only awaited by
+/// [`run_cli`]; library callers must ensure the consumer side exists first.
+pub async fn run_replay_with_ipc(
+    venue: Venue,
+    fixture_dir: &Path,
+    queue_capacity: usize,
+    ipc: Option<IpcSettings>,
+) -> Result<AppSummary, AppError> {
     let started = Instant::now();
     let (publisher, subscriber) = bounded_event_queue(queue_capacity)?;
-    let consumer = spawn_consumer(subscriber);
+    let (ipc_output, ring_drainer) = open_ipc(ipc.as_ref())?;
+    let consumer = spawn_consumer_with_ipc(subscriber, ipc_output, flush_timeout_of(ipc.as_ref()));
     // The replay helper publishes synchronously through the same bounded queue.
     // Both adapters return their own `ReplayStats`; the CLI summary only needs
     // the counted events, so discard adapter-specific stats here.
@@ -219,12 +356,24 @@ pub async fn run_replay(
         }
     };
     if let Err(error) = publish_result {
-        // Dropping the publisher ends the consumer; surface the original error.
+        // Dropping the publisher ends the consumer (and closes the IPC
+        // transport); surface the original error.
         drop(publisher);
         let _ = consumer.await;
+        if let Some(drainer) = ring_drainer {
+            let _ = drainer.join();
+        }
         return Err(AppError::Gateway(error));
     }
-    finish(venue, "fixture_replay", publisher, consumer, started).await
+    finish(
+        venue,
+        "fixture_replay",
+        publisher,
+        consumer,
+        ring_drainer,
+        started,
+    )
+    .await
 }
 
 fn spawn_shutdown(duration_secs: u64) -> tokio::sync::watch::Receiver<bool> {
@@ -246,14 +395,25 @@ pub async fn run_live_binance(
     queue_capacity: usize,
     duration_secs: u64,
 ) -> Result<AppSummary, AppError> {
+    run_live_binance_with_ipc(config, queue_capacity, duration_secs, None).await
+}
+
+/// Like [`run_live_binance`], optionally publishing every parsed event to a `quant-ipc` transport.
+pub async fn run_live_binance_with_ipc(
+    config: BinanceUsdmConfig,
+    queue_capacity: usize,
+    duration_secs: u64,
+    ipc: Option<IpcSettings>,
+) -> Result<AppSummary, AppError> {
     let started = Instant::now();
     let venue = Venue::BinanceUsdm;
     let (publisher, subscriber) = bounded_event_queue(queue_capacity)?;
-    let consumer = spawn_consumer(subscriber);
+    let (ipc_output, ring_drainer) = open_ipc(ipc.as_ref())?;
+    let consumer = spawn_consumer_with_ipc(subscriber, ipc_output, flush_timeout_of(ipc.as_ref()));
     let shutdown = spawn_shutdown(duration_secs);
     let gateway = BinanceMarketData::new(config)?;
     let stats = gateway.run(publisher.clone(), shutdown).await;
-    let summary = finish(venue, "live", publisher, consumer, started).await?;
+    let summary = finish(venue, "live", publisher, consumer, ring_drainer, started).await?;
     match stats {
         Ok(stats) => {
             tracing::info!(?stats, "binance gateway stopped");
@@ -269,14 +429,25 @@ pub async fn run_live_hyperliquid(
     queue_capacity: usize,
     duration_secs: u64,
 ) -> Result<AppSummary, AppError> {
+    run_live_hyperliquid_with_ipc(config, queue_capacity, duration_secs, None).await
+}
+
+/// Like [`run_live_hyperliquid`], optionally publishing every parsed event to a `quant-ipc` transport.
+pub async fn run_live_hyperliquid_with_ipc(
+    config: HyperliquidConfig,
+    queue_capacity: usize,
+    duration_secs: u64,
+    ipc: Option<IpcSettings>,
+) -> Result<AppSummary, AppError> {
     let started = Instant::now();
     let venue = Venue::Hyperliquid;
     let (publisher, subscriber) = bounded_event_queue(queue_capacity)?;
-    let consumer = spawn_consumer(subscriber);
+    let (ipc_output, ring_drainer) = open_ipc(ipc.as_ref())?;
+    let consumer = spawn_consumer_with_ipc(subscriber, ipc_output, flush_timeout_of(ipc.as_ref()));
     let shutdown = spawn_shutdown(duration_secs);
     let gateway = HyperliquidMarketData::new(config)?;
     let stats = gateway.run(publisher.clone(), shutdown).await;
-    let summary = finish(venue, "live", publisher, consumer, started).await?;
+    let summary = finish(venue, "live", publisher, consumer, ring_drainer, started).await?;
     match stats {
         Ok(stats) => {
             tracing::info!(?stats, "hyperliquid gateway stopped");
@@ -286,6 +457,27 @@ pub async fn run_live_hyperliquid(
     }
 }
 
+/// Build IPC settings from CLI flags; `None` when `--ipc-transport` is absent.
+fn build_ipc_settings(cli: &Cli) -> Result<Option<IpcSettings>, AppError> {
+    let Some(transport) = cli.ipc_transport else {
+        if cli.ipc_endpoint.is_some() || cli.ipc_ready_file.is_some() {
+            tracing::warn!("--ipc-endpoint / --ipc-ready-file are ignored without --ipc-transport");
+        }
+        return Ok(None);
+    };
+    let settings = IpcSettings {
+        transport,
+        endpoint: cli.ipc_endpoint.clone(),
+        capacity: cli.ipc_capacity,
+        max_frame_bytes: cli.ipc_max_frame_bytes,
+        ready_file: cli.ipc_ready_file.clone(),
+        ready_timeout: Duration::from_secs(cli.ipc_ready_timeout_secs),
+        flush_timeout: Duration::from_secs(cli.ipc_flush_timeout_secs),
+    };
+    settings.validate()?;
+    Ok(Some(settings))
+}
+
 /// Execute the parsed CLI.
 pub async fn run_cli(cli: Cli) -> Result<AppSummary, AppError> {
     if cli.queue_capacity == 0 {
@@ -293,8 +485,19 @@ pub async fn run_cli(cli: Cli) -> Result<AppSummary, AppError> {
             "--queue-capacity must be greater than zero".into(),
         ));
     }
+    if cli.ipc_capacity == 0 {
+        return Err(AppError::Args(
+            "--ipc-capacity must be greater than zero".into(),
+        ));
+    }
+    let ipc = build_ipc_settings(&cli)?;
+    if let Some(settings) = &ipc {
+        if let Some(path) = &settings.ready_file {
+            wait_for_ready_file(path, settings.ready_timeout).await?;
+        }
+    }
     if let Some(dir) = &cli.fixture_dir {
-        return run_replay(cli.venue, dir, cli.queue_capacity).await;
+        return run_replay_with_ipc(cli.venue, dir, cli.queue_capacity, ipc).await;
     }
     let raw_symbols = cli
         .symbols
@@ -313,7 +516,7 @@ pub async fn run_cli(cli: Cli) -> Result<AppSummary, AppError> {
                 capacity: cli.queue_capacity,
             };
             config.validate()?;
-            run_live_binance(config, cli.queue_capacity, cli.duration_secs).await
+            run_live_binance_with_ipc(config, cli.queue_capacity, cli.duration_secs, ipc).await
         }
         Venue::Hyperliquid => {
             let mut config = HyperliquidConfig {
@@ -326,7 +529,7 @@ pub async fn run_cli(cli: Cli) -> Result<AppSummary, AppError> {
                 capacity: cli.queue_capacity,
             };
             config.validate()?;
-            run_live_hyperliquid(config, cli.queue_capacity, cli.duration_secs).await
+            run_live_hyperliquid_with_ipc(config, cli.queue_capacity, cli.duration_secs, ipc).await
         }
     }
 }

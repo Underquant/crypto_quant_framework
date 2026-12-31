@@ -83,10 +83,18 @@ async fn cli_fixture_replay_path_works_for_both_venues() {
         fixture_dir: Some(fixture_dir("binance_usdm")),
         duration_secs: 0,
         queue_capacity: 4096,
+        ipc_transport: None,
+        ipc_endpoint: None,
+        ipc_capacity: 1024,
+        ipc_max_frame_bytes: quant_ipc::DEFAULT_MAX_FRAME_BYTES,
+        ipc_ready_file: None,
+        ipc_ready_timeout_secs: 10,
+        ipc_flush_timeout_secs: 5,
     })
     .await
     .expect("binance cli replay");
     assert_common(&binance, "binance_usdm");
+    assert!(binance.ipc.is_none());
 
     let hyperliquid = run_cli(Cli {
         venue: Venue::Hyperliquid,
@@ -94,10 +102,18 @@ async fn cli_fixture_replay_path_works_for_both_venues() {
         fixture_dir: Some(fixture_dir("hyperliquid")),
         duration_secs: 0,
         queue_capacity: 4096,
+        ipc_transport: None,
+        ipc_endpoint: None,
+        ipc_capacity: 1024,
+        ipc_max_frame_bytes: quant_ipc::DEFAULT_MAX_FRAME_BYTES,
+        ipc_ready_file: None,
+        ipc_ready_timeout_secs: 10,
+        ipc_flush_timeout_secs: 5,
     })
     .await
     .expect("hyperliquid cli replay");
     assert_common(&hyperliquid, "hyperliquid");
+    assert!(hyperliquid.ipc.is_none());
 }
 
 #[tokio::test]

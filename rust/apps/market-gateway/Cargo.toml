@@ -15,6 +15,7 @@ path = "src/main.rs"
 quant-core.workspace = true
 quant-events.workspace = true
 quant-gateway.workspace = true
+quant-ipc.workspace = true
 quant-binance.workspace = true
 quant-hyperliquid.workspace = true
 clap.workspace = true
