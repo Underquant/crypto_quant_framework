@@ -1,11 +1,11 @@
-# Rust Quant Engine (P1 + P2 + P3 + P4)
+# Rust Quant Engine (P1 + P2 + P3 + P4 + P5)
 
 Incremental Rust core for `crypto_quant_framework`. This workspace does **not**
 replace any Python module; it exposes a compiled extension `crypto_quant_core`
 through PyO3 so the Python research/control layer can share exact numeric and
 event-book primitives with future high-performance Rust pipelines.
 
-## Workspace layout (P1 + P2 + P3 + P4)
+## Workspace layout (P1 + P2 + P3 + P4 + P5)
 
 | Crate | Responsibility |
 | --- | --- |
@@ -21,10 +21,10 @@ event-book primitives with future high-performance Rust pipelines.
 | `apps/ipc-bench` (P3) | Benchmark CLI for `ring`/`shm`/`uds`: two-process orchestration, JSON reports with throughput, P50/P95/P99/P99.9 latency, RSS, drops/gaps; double-process integration tests |
 | `quant-storage` (P4) | Parquet data foundation: raw `EventEnvelope` JSON layer + standardized tables (`orderbook_snapshots`, `orderbook_snapshot_levels`, `orderbook_deltas`, `orderbook_delta_levels`, `trades`, `funding`, `candles`, `open_interest`, `liquidations`, `instrument_metadata`, `connection_state`, `gaps`), hive partitions `venue/market_type/symbol/date/hour`, deterministic `event_id` dedup, schema evolution, Arrow reader and DuckDB query engine, Criterion bench |
 | `apps/storage-sink` (P4) | CLI consuming `shm`/`uds` IPC events and writing raw + standardized Parquet through `quant-storage`, JSON summary, ready-file/events/done-file stop rules, double-process e2e tests |
+| `quant-features` (P5) | Incremental order-flow feature engine: 14 microstructure/derivatives features (`ofi`, `multi_level_ofi`, `obi`, `depth_imbalance`, `microprice`, `spread`, `cvd`, `cvd_delta`, `trade_imbalance`, `realized_vol`, `slope`, `liquidity_withdrawal`, `cross_venue_lead_lag`, `funding_zscore`, `oi_delta`/`oi_delta_pct`) over 9 bar intervals `100ms`–`15m`; exact `Decimal` math, gap-safe book state, offline batch == online incremental, no look-ahead, PyO3 bindings, Criterion bench, CLI example |
 
-Later phases add `quant-features`,
-`quant-backtest`, `quant-oms`, `quant-ems`, `quant-risk`, `quant-metrics`, and
-further apps — see `docs/RUST_MIGRATION_PLAN.md`.
+Later phases add `quant-backtest`, `quant-oms`, `quant-ems`, `quant-risk`,
+`quant-metrics`, and further apps — see `docs/RUST_MIGRATION_PLAN.md`.
 
 ## Design invariants
 
@@ -138,6 +138,7 @@ cargo run --release --manifest-path rust/Cargo.toml -p ipc-bench -- \
 # Criterion benches (ring roundtrip, codec, SignalGate)
 cargo bench --manifest-path rust/Cargo.toml -p quant-ipc --bench ipc_bench
 cargo bench --manifest-path rust/Cargo.toml -p quant-storage --bench storage_bench
+cargo bench --manifest-path rust/Cargo.toml -p quant-features --bench feature_bench
 ```
 
 ## P4 data foundation (`quant-storage` + `storage-sink` + gateway IPC)
@@ -183,6 +184,55 @@ cargo run --release --manifest-path rust/Cargo.toml -p market-gateway -- \
 cargo run --manifest-path rust/Cargo.toml -p quant-storage --example ingest -- \
   --input fixtures/p4/sample_events.jsonl --root /tmp/p4_sample
 uv run pytest tests/test_rust_parquet_interop.py -q
+```
+
+## P5 order-flow features (`quant-features`)
+
+Scope is **offline feature computation only**: no network access, no credentials,
+no trading paths. See `docs/p5/DESIGN.md` for formulas, state machine and
+semantics, `docs/p5/BENCH.md` for measurements, and `docs/p5/TODO.md` for open
+items.
+
+- **Engine**: `FeatureEngine::new(FeatureConfig)` consumes validated
+  `EventEnvelope`s via `on_envelope` (returns the bars whose exclusive close
+  boundary has passed before the event is applied) and `finish()` (flushes open
+  bars); `on_envelopes`, `on_envelope_json`, `on_envelopes_json`, and
+  `compute_batch`/`compute_batch_json` share the same engine so offline batch
+  and online incremental bars are bit-identical.
+- **Features** (`FeatureValues`, all exact `Decimal`): `ofi`, `multi_level_ofi`
+  (Cont–Kukanov–Stoikov, top `depth_levels` levels), `obi`, `depth_imbalance`,
+  `microprice`, `spread`, `mid_price`, `cvd`, `cvd_delta`, `trade_imbalance`,
+  `realized_vol`, `slope`, `liquidity_withdrawal`, `cross_venue_lead_lag`
+  (rolling lagged Pearson on configured leader→follower pairs),
+  `funding_zscore`, `oi_delta`, `oi_delta_pct`, plus `last_trade_price`,
+  `trade_count`, `volume`, `book_usable`.
+- **Intervals**: `100ms`, `250ms`, `500ms`, `1s`, `5s`, `15s`, `1m`, `5m`, `15m`
+  (UTC epoch-ns aligned, left-closed/right-open bars, no empty-bar synthesis).
+- **Safety semantics**: out-of-order effective timestamps are rejected
+  (`OutOfOrderTimestamp`); a sequence gap or explicit `GapEvent` suspends
+  book-derived features (`book_usable=false`, book features zero) until a fresh
+  snapshot; snapshot-only venues need a per-symbol `HyperliquidSnapshotOnly`
+  policy; bars are emitted deterministically sorted by `(window_close_ns, symbol)`.
+- **Cross-venue**: `CrossVenuePair { leader, follower }` + `cross_venue_window`
+  (default 20) and `cross_venue_lag` (default 1, must be < window). Bars are
+  matched by bucket index; missing bars are skipped (no forward fill).
+- **PyO3**: `crypto_quant_core.PyFeatureEngine`, `PyFeatureBar`,
+  `PyFeatureValues`, `PyFeatureInterval`, `compute_features_batch_json`,
+  `feature_intervals`; decimals cross as exact strings; `ValueError` subclasses
+  for invalid config/interval/out-of-order events.
+
+```bash
+# CLI example over the committed sorted P5 sample (13 events, 2 venues)
+cargo run --release --manifest-path rust/Cargo.toml -p quant-features --example features -- \
+  --input fixtures/p5/sample_events.jsonl --interval 1s --depth-levels 5
+
+# Rust tests and Criterion bench
+cargo test --manifest-path rust/Cargo.toml -p quant-features
+cargo bench --manifest-path rust/Cargo.toml -p quant-features --bench feature_bench -- --warm-up-time 1 --measurement-time 2
+
+# Python parity tests
+uv run --no-sync maturin develop --manifest-path rust/crates/quant-py/Cargo.toml
+uv run --no-sync pytest tests/test_rust_features.py -q
 ```
 
 ## Build and test
@@ -251,5 +301,7 @@ data only** (no API keys, signing, or order endpoints; enforced by
 `apps/market-gateway/tests/public_only_audit.rs`). P3 adds **local IPC only**
 (ring/shared memory/Unix domain sockets; no network sockets, no credentials, no
 trading paths). P4 adds **local Parquet storage and local IPC sink only**
-(no network listeners, no credentials, no trading paths). Real trading remains
-out of scope for all phases.
+(no network listeners, no credentials, no trading paths). P5 adds **offline
+in-memory feature computation only** (no network access, no persistence, no
+credentials, no trading paths). Real trading remains out of scope for all
+phases.

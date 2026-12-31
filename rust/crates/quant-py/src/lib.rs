@@ -1939,6 +1939,505 @@ impl PyL2OrderBook {
     }
 }
 
+// ---------------------------------------------------------------------------
+// P5 feature engine bindings
+// ---------------------------------------------------------------------------
+
+use quant_features::{
+    compute_batch_json, CrossVenuePair, FeatureBar, FeatureConfig, FeatureEngine, FeatureError,
+    FeatureInterval, FeatureValues,
+};
+
+fn feature_err_to_py(err: FeatureError) -> PyErr {
+    let msg = err.to_string();
+    match err {
+        FeatureError::InvalidConfig(_) | FeatureError::InvalidInterval(_) => {
+            PyValueError::new_err(msg)
+        }
+        FeatureError::OutOfOrderTimestamp { .. } => InvalidEventError::new_err(msg),
+        FeatureError::Arithmetic(_) => QuantArithmeticError::new_err(msg),
+        FeatureError::Json(_) => SerializationError::new_err(msg),
+        FeatureError::Event(inner) => to_py_err(inner),
+    }
+}
+
+fn parse_sequence_policy(value: &str) -> PyResult<SequencePolicy> {
+    match value.to_ascii_lowercase().as_str() {
+        "binance_usdm" | "binance-usdm" => Ok(SequencePolicy::BinanceUsdm),
+        "binance_spot" | "binance-spot" => Ok(SequencePolicy::BinanceSpot),
+        "hyperliquid_snapshot_only"
+        | "hyperliquid-snapshot-only"
+        | "snapshot_only"
+        | "snapshot-only" => Ok(SequencePolicy::HyperliquidSnapshotOnly),
+        "binance_legacy" | "binance-legacy" | "legacy" => Ok(SequencePolicy::BinanceLegacy),
+        other => Err(PyValueError::new_err(format!(
+            "unknown sequence policy {other:?} (expected binance_usdm, binance_spot, hyperliquid_snapshot_only or binance_legacy)"
+        ))),
+    }
+}
+
+fn build_feature_config(
+    interval: &str,
+    depth_levels: usize,
+    funding_window: usize,
+    cross_venue_window: usize,
+    cross_venue_lag: usize,
+    cross_venue_pairs: Option<Vec<(PyInstrumentId, PyInstrumentId)>>,
+    symbol_policies: Option<Vec<(PyInstrumentId, String)>>,
+) -> PyResult<FeatureConfig> {
+    let parsed_interval = interval
+        .parse::<FeatureInterval>()
+        .map_err(feature_err_to_py)?;
+    let mut config = FeatureConfig::new(parsed_interval)
+        .with_depth_levels(depth_levels)
+        .with_funding_window(funding_window)
+        .with_cross_venue_window(cross_venue_window)
+        .with_cross_venue_lag(cross_venue_lag);
+    if let Some(pairs) = cross_venue_pairs {
+        for (leader, follower) in pairs {
+            config =
+                config.with_cross_venue_pair(CrossVenuePair::new(leader.inner, follower.inner));
+        }
+    }
+    if let Some(policies) = symbol_policies {
+        for (symbol, policy) in policies {
+            let parsed = parse_sequence_policy(&policy)?;
+            config = config.with_symbol_sequence_policy(symbol.inner, parsed);
+        }
+    }
+    Ok(config)
+}
+
+#[pyclass(module = "crypto_quant_core", eq, from_py_object)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PyFeatureInterval {
+    inner: FeatureInterval,
+}
+
+#[pymethods]
+impl PyFeatureInterval {
+    /// Parse one of `100ms`, `250ms`, `500ms`, `1s`, `5s`, `15s`, `1m`, `5m`, `15m`.
+    #[staticmethod]
+    fn parse(value: &str) -> PyResult<Self> {
+        let inner = value
+            .parse::<FeatureInterval>()
+            .map_err(feature_err_to_py)?;
+        Ok(Self { inner })
+    }
+
+    /// All supported intervals, shortest first.
+    #[staticmethod]
+    fn all() -> Vec<PyFeatureInterval> {
+        FeatureInterval::ALL
+            .iter()
+            .copied()
+            .map(|inner| PyFeatureInterval { inner })
+            .collect()
+    }
+
+    #[getter]
+    fn value(&self) -> &'static str {
+        self.inner.as_str()
+    }
+
+    #[getter]
+    fn duration_ns(&self) -> i128 {
+        self.inner.duration_ns()
+    }
+
+    #[getter]
+    fn duration_ms(&self) -> i64 {
+        self.inner.duration_ms()
+    }
+
+    fn __str__(&self) -> &'static str {
+        self.inner.as_str()
+    }
+
+    fn __repr__(&self) -> String {
+        format!("FeatureInterval({})", self.inner.as_str())
+    }
+}
+
+impl From<FeatureInterval> for PyFeatureInterval {
+    fn from(value: FeatureInterval) -> Self {
+        Self { inner: value }
+    }
+}
+
+#[pyclass(module = "crypto_quant_core", from_py_object)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PyFeatureValues {
+    inner: FeatureValues,
+}
+
+#[pymethods]
+impl PyFeatureValues {
+    #[getter]
+    fn ofi(&self) -> String {
+        dec_str(self.inner.ofi)
+    }
+
+    #[getter]
+    fn multi_level_ofi(&self) -> String {
+        dec_str(self.inner.multi_level_ofi)
+    }
+
+    #[getter]
+    fn obi(&self) -> String {
+        dec_str(self.inner.obi)
+    }
+
+    #[getter]
+    fn depth_imbalance(&self) -> String {
+        dec_str(self.inner.depth_imbalance)
+    }
+
+    #[getter]
+    fn microprice(&self) -> String {
+        dec_str(self.inner.microprice)
+    }
+
+    #[getter]
+    fn spread(&self) -> String {
+        dec_str(self.inner.spread)
+    }
+
+    #[getter]
+    fn cvd(&self) -> String {
+        dec_str(self.inner.cvd)
+    }
+
+    #[getter]
+    fn cvd_delta(&self) -> String {
+        dec_str(self.inner.cvd_delta)
+    }
+
+    #[getter]
+    fn trade_imbalance(&self) -> String {
+        dec_str(self.inner.trade_imbalance)
+    }
+
+    #[getter]
+    fn realized_vol(&self) -> String {
+        dec_str(self.inner.realized_vol)
+    }
+
+    #[getter]
+    fn slope(&self) -> String {
+        dec_str(self.inner.slope)
+    }
+
+    #[getter]
+    fn liquidity_withdrawal(&self) -> String {
+        dec_str(self.inner.liquidity_withdrawal)
+    }
+
+    #[getter]
+    fn cross_venue_lead_lag(&self) -> String {
+        dec_str(self.inner.cross_venue_lead_lag)
+    }
+
+    #[getter]
+    fn funding_zscore(&self) -> String {
+        dec_str(self.inner.funding_zscore)
+    }
+
+    #[getter]
+    fn oi_delta(&self) -> String {
+        dec_str(self.inner.oi_delta)
+    }
+
+    #[getter]
+    fn oi_delta_pct(&self) -> String {
+        dec_str(self.inner.oi_delta_pct)
+    }
+
+    #[getter]
+    fn mid_price(&self) -> String {
+        dec_str(self.inner.mid_price)
+    }
+
+    #[getter]
+    fn last_trade_price(&self) -> String {
+        dec_str(self.inner.last_trade_price)
+    }
+
+    #[getter]
+    fn trade_count(&self) -> u64 {
+        self.inner.trade_count
+    }
+
+    #[getter]
+    fn volume(&self) -> String {
+        dec_str(self.inner.volume)
+    }
+
+    #[getter]
+    fn book_usable(&self) -> bool {
+        self.inner.book_usable
+    }
+
+    /// Exact-string dictionary representation (decimals as `str`, not `float`).
+    fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let dict = PyDict::new(py);
+        dict.set_item("ofi", dec_str(self.inner.ofi))?;
+        dict.set_item("multi_level_ofi", dec_str(self.inner.multi_level_ofi))?;
+        dict.set_item("obi", dec_str(self.inner.obi))?;
+        dict.set_item("depth_imbalance", dec_str(self.inner.depth_imbalance))?;
+        dict.set_item("microprice", dec_str(self.inner.microprice))?;
+        dict.set_item("spread", dec_str(self.inner.spread))?;
+        dict.set_item("cvd", dec_str(self.inner.cvd))?;
+        dict.set_item("cvd_delta", dec_str(self.inner.cvd_delta))?;
+        dict.set_item("trade_imbalance", dec_str(self.inner.trade_imbalance))?;
+        dict.set_item("realized_vol", dec_str(self.inner.realized_vol))?;
+        dict.set_item("slope", dec_str(self.inner.slope))?;
+        dict.set_item(
+            "liquidity_withdrawal",
+            dec_str(self.inner.liquidity_withdrawal),
+        )?;
+        dict.set_item(
+            "cross_venue_lead_lag",
+            dec_str(self.inner.cross_venue_lead_lag),
+        )?;
+        dict.set_item("funding_zscore", dec_str(self.inner.funding_zscore))?;
+        dict.set_item("oi_delta", dec_str(self.inner.oi_delta))?;
+        dict.set_item("oi_delta_pct", dec_str(self.inner.oi_delta_pct))?;
+        dict.set_item("mid_price", dec_str(self.inner.mid_price))?;
+        dict.set_item("last_trade_price", dec_str(self.inner.last_trade_price))?;
+        dict.set_item("trade_count", self.inner.trade_count)?;
+        dict.set_item("volume", dec_str(self.inner.volume))?;
+        dict.set_item("book_usable", self.inner.book_usable)?;
+        Ok(dict)
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "FeatureValues(microprice={}, cvd_delta={}, trade_count={})",
+            dec_str(self.inner.microprice),
+            dec_str(self.inner.cvd_delta),
+            self.inner.trade_count
+        )
+    }
+}
+
+#[pyclass(module = "crypto_quant_core", from_py_object)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PyFeatureBar {
+    inner: FeatureBar,
+}
+
+impl PyFeatureBar {
+    fn from_rust(inner: FeatureBar) -> Self {
+        Self { inner }
+    }
+}
+
+#[pymethods]
+impl PyFeatureBar {
+    #[getter]
+    fn symbol(&self) -> String {
+        self.inner.symbol.canonical()
+    }
+
+    #[getter]
+    fn interval(&self) -> PyFeatureInterval {
+        self.inner.interval.into()
+    }
+
+    #[getter]
+    fn window_open_ns(&self) -> i128 {
+        self.inner.window_open_ns
+    }
+
+    #[getter]
+    fn window_close_ns(&self) -> i128 {
+        self.inner.window_close_ns
+    }
+
+    #[getter]
+    fn duration_ns(&self) -> i128 {
+        self.inner.duration_ns()
+    }
+
+    #[getter]
+    fn values(&self) -> PyFeatureValues {
+        PyFeatureValues {
+            inner: self.inner.values.clone(),
+        }
+    }
+
+    /// Nested dictionary with exact-string decimals and canonical symbol label.
+    fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let dict = PyDict::new(py);
+        dict.set_item("symbol", self.inner.symbol.canonical())?;
+        dict.set_item("interval", self.inner.interval.as_str())?;
+        dict.set_item("window_open_ns", self.inner.window_open_ns)?;
+        dict.set_item("window_close_ns", self.inner.window_close_ns)?;
+        let values = PyFeatureValues {
+            inner: self.inner.values.clone(),
+        }
+        .to_dict(py)?;
+        dict.set_item("values", values)?;
+        Ok(dict)
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "FeatureBar(symbol={}, interval={}, open_ns={})",
+            self.inner.symbol.canonical(),
+            self.inner.interval,
+            self.inner.window_open_ns
+        )
+    }
+}
+
+#[pyclass(module = "crypto_quant_core")]
+#[derive(Debug)]
+pub struct PyFeatureEngine {
+    inner: FeatureEngine,
+}
+
+#[pymethods]
+impl PyFeatureEngine {
+    #[new]
+    #[pyo3(signature = (
+        interval,
+        *,
+        depth_levels = 5,
+        funding_window = 30,
+        cross_venue_window = 20,
+        cross_venue_lag = 1,
+        cross_venue_pairs = None,
+        symbol_policies = None
+    ))]
+    fn new(
+        interval: &str,
+        depth_levels: usize,
+        funding_window: usize,
+        cross_venue_window: usize,
+        cross_venue_lag: usize,
+        cross_venue_pairs: Option<Vec<(PyInstrumentId, PyInstrumentId)>>,
+        symbol_policies: Option<Vec<(PyInstrumentId, String)>>,
+    ) -> PyResult<Self> {
+        let config = build_feature_config(
+            interval,
+            depth_levels,
+            funding_window,
+            cross_venue_window,
+            cross_venue_lag,
+            cross_venue_pairs,
+            symbol_policies,
+        )?;
+        let inner = FeatureEngine::new(config).map_err(feature_err_to_py)?;
+        Ok(Self { inner })
+    }
+
+    #[getter]
+    fn interval(&self) -> PyFeatureInterval {
+        self.inner.config().interval.into()
+    }
+
+    #[getter]
+    fn depth_levels(&self) -> usize {
+        self.inner.config().depth_levels
+    }
+
+    #[getter]
+    fn funding_window(&self) -> usize {
+        self.inner.config().funding_window
+    }
+
+    #[getter]
+    fn cross_venue_window(&self) -> usize {
+        self.inner.config().cross_venue_window
+    }
+
+    #[getter]
+    fn cross_venue_lag(&self) -> usize {
+        self.inner.config().cross_venue_lag
+    }
+
+    #[getter]
+    fn last_ts_ns(&self) -> Option<i128> {
+        self.inner.last_ts_ns()
+    }
+
+    /// Process one `EventEnvelope` JSON object; returns bars completed by it.
+    fn on_event_json(&mut self, envelope_json: &str) -> PyResult<Vec<PyFeatureBar>> {
+        let bars = self
+            .inner
+            .on_envelope_json(envelope_json)
+            .map_err(feature_err_to_py)?;
+        Ok(bars.into_iter().map(PyFeatureBar::from_rust).collect())
+    }
+
+    /// Process a JSON array of `EventEnvelope`s in order.
+    fn on_events_json(&mut self, envelopes_json: &str) -> PyResult<Vec<PyFeatureBar>> {
+        let bars = self
+            .inner
+            .on_envelopes_json(envelopes_json)
+            .map_err(feature_err_to_py)?;
+        Ok(bars.into_iter().map(PyFeatureBar::from_rust).collect())
+    }
+
+    /// Flush the currently open bar(s); deterministic order by close time then symbol.
+    fn finish(&mut self) -> PyResult<Vec<PyFeatureBar>> {
+        let bars = self.inner.finish().map_err(feature_err_to_py)?;
+        Ok(bars.into_iter().map(PyFeatureBar::from_rust).collect())
+    }
+
+    /// Clear all symbol state and bar history (configuration is preserved).
+    fn reset(&mut self) {
+        self.inner.reset();
+    }
+}
+
+#[pyfunction]
+#[pyo3(signature = (
+    envelopes_json,
+    interval,
+    *,
+    depth_levels = 5,
+    funding_window = 30,
+    cross_venue_window = 20,
+    cross_venue_lag = 1,
+    cross_venue_pairs = None,
+    symbol_policies = None
+))]
+#[allow(clippy::too_many_arguments)] // Python signature mirrors the feature config fields.
+fn compute_features_batch_json(
+    envelopes_json: &str,
+    interval: &str,
+    depth_levels: usize,
+    funding_window: usize,
+    cross_venue_window: usize,
+    cross_venue_lag: usize,
+    cross_venue_pairs: Option<Vec<(PyInstrumentId, PyInstrumentId)>>,
+    symbol_policies: Option<Vec<(PyInstrumentId, String)>>,
+) -> PyResult<Vec<PyFeatureBar>> {
+    let config = build_feature_config(
+        interval,
+        depth_levels,
+        funding_window,
+        cross_venue_window,
+        cross_venue_lag,
+        cross_venue_pairs,
+        symbol_policies,
+    )?;
+    let bars = compute_batch_json(envelopes_json, config).map_err(feature_err_to_py)?;
+    Ok(bars.into_iter().map(PyFeatureBar::from_rust).collect())
+}
+
+/// Canonical labels of all supported feature intervals.
+#[pyfunction]
+fn feature_intervals() -> Vec<&'static str> {
+    FeatureInterval::ALL
+        .iter()
+        .map(|interval| interval.as_str())
+        .collect()
+}
+
 #[pyfunction]
 fn schema_version() -> u16 {
     SCHEMA_VERSION
@@ -2006,5 +2505,11 @@ fn crypto_quant_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyConnectionState>()?;
     m.add_class::<PySequenceValidator>()?;
     m.add_class::<PyL2OrderBook>()?;
+    m.add_class::<PyFeatureInterval>()?;
+    m.add_class::<PyFeatureValues>()?;
+    m.add_class::<PyFeatureBar>()?;
+    m.add_class::<PyFeatureEngine>()?;
+    m.add_function(wrap_pyfunction!(compute_features_batch_json, m)?)?;
+    m.add_function(wrap_pyfunction!(feature_intervals, m)?)?;
     Ok(())
 }

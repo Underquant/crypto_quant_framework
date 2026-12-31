@@ -9,6 +9,7 @@ members = [
     "crates/quant-hyperliquid",
     "crates/quant-ipc",
     "crates/quant-storage",
+    "crates/quant-features",
     "crates/quant-py",
     "apps/market-gateway",
     "apps/ipc-bench",
@@ -31,6 +32,7 @@ quant-binance = { path = "crates/quant-binance" }
 quant-hyperliquid = { path = "crates/quant-hyperliquid" }
 quant-ipc = { path = "crates/quant-ipc" }
 quant-storage = { path = "crates/quant-storage" }
+quant-features = { path = "crates/quant-features" }
 
 arrow = { version = "60", default-features = false }
 chrono = { version = "0.4", features = ["serde"] }

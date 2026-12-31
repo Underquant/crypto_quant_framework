@@ -439,6 +439,26 @@ impl L2OrderBook {
         self.asks.iter().next().map(|(price, qty)| (*price, *qty))
     }
 
+    /// Best-first bid levels up to `limit` (empty when the book has no bids).
+    #[must_use]
+    pub fn top_bids(&self, limit: usize) -> Vec<OrderBookLevel> {
+        self.bids
+            .iter()
+            .take(limit)
+            .map(|(Reverse(price), qty)| OrderBookLevel::new(*price, *qty))
+            .collect()
+    }
+
+    /// Best-first ask levels up to `limit` (empty when the book has no asks).
+    #[must_use]
+    pub fn top_asks(&self, limit: usize) -> Vec<OrderBookLevel> {
+        self.asks
+            .iter()
+            .take(limit)
+            .map(|(price, qty)| OrderBookLevel::new(*price, *qty))
+            .collect()
+    }
+
     /// Mid price, available only when the book is usable.
     pub fn mid_price(&self) -> Result<Option<Decimal>> {
         if !self.is_usable() {

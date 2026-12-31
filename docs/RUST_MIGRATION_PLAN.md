@@ -2,7 +2,7 @@
 
 > 本文件是 Phase 0 交付的迁移规划，基于 `c282d335ad82968293d2a4a1c90088645ea9cf58` 的实测审计结果。
 > 方案原则：**渐进式替换、双语言兼容、禁止推倒重写、默认仅公开行情/历史回放/模拟交易**。
-> 当前状态：**P0 已完成；P1、P2、P3、P4 已在 `feature/rust-quant-engine` 分支完成并通过全套质量门禁（实测记录见 §9）**。
+> 当前状态：**P0 已完成；P1、P2、P3、P4、P5 已在 `feature/rust-quant-engine` 分支完成并通过全套质量门禁（实测记录见 §9）**。
 
 ## 1. 迁移目标与边界
 
@@ -86,7 +86,7 @@ Python 构建集成：使用 `maturin develop` 本地编译 Arm64 扩展，模�
 | **P2 交易所行情网关** | Rust Tokio 网关；Binance REST snapshot + WS delta + U/u/pu 校验 + Gap 恢复；Hyperliquid L2 snapshot replacement + heartbeat + HIP-3 映射预研；有界队列、指数退避、断连失效事件 | 官方接口文档核查记录；录制 fixture 回放单测；重连/缺口/限速集成测试；仅公开行情 | 已完成（见 §9.2；需用户确认/后续事项见 `docs/p2/TODO.md`） |
 | **P3 共享内存 IPC** | Transport trait；进程内 SPSC ring；跨进程共享内存；UDS fallback；Gap Event 与信号抑制 | 双进程集成测试；Criterion 真实吞吐/P50/P95/P99/P99.9/内存/丢事件报告；macOS ARM64 验证 | 已完成（见 §9.3；设计与基准见 `docs/p3/DESIGN.md`、`docs/p3/BENCH.md`，待确认事项见 `docs/p3/TODO.md`） |
 | **P4 数据底座** | Arrow/Parquet 标准化落盘与 schema evolution；原始/标准化分离；DuckDB 查询；venue/market_type/symbol/date/hour 分区 | 完整性、去重、回放一致性与 DuckDB 查询测试；至少覆盖 snapshot/delta/trade/funding/OI/liq/metadata/connection_state | 已完成（见 §9.4；设计与基准见 `docs/p4/DESIGN.md`、`docs/p4/BENCH.md`，待确认事项见 `docs/p4/TODO.md`；含 `market-gateway` IPC 接入与 `quant-events` 三类新事件） |
-| **P5 订单流特征** | `quant-features` 增量 OFI/Multi-Level OFI/OBI/Microprice/CVD/Trade Imbalance/Spread/Depth Imbalance/Realized Vol/Slope/Liquidity Withdrawal/Cross-Venue Lead-Lag/Funding Z-score/OI Delta；100ms–15min 周期 | 离线批处理与在线增量结果一致；无 look-ahead 测试；PyO3 绑定 | 待开始 |
+| **P5 订单流特征** | `quant-features` 增量 OFI/Multi-Level OFI/OBI/Microprice/CVD/Trade Imbalance/Spread/Depth Imbalance/Realized Vol/Slope/Liquidity Withdrawal/Cross-Venue Lead-Lag/Funding Z-score/OI Delta；100ms–15min 周期 | 离线批处理与在线增量结果一致；无 look-ahead 测试；PyO3 绑定 | 已完成（见 §9.5；设计与基准见 `docs/p5/DESIGN.md`、`docs/p5/BENCH.md`，待确认事项见 `docs/p5/TODO.md`） |
 | **P6 事件驱动回测** | `quant-backtest`：确定性时钟、延迟/费用/队列位置/部分成交/拒单/滑点/资金费率/保证金/仓位与 PnL；跨所事件对齐与双腿延迟；与 Python `backtest/` 对照 | 可重复回放哈希一致；与 Python 基线差异可解释；PnL/风险指标完整；不宣称策略盈利能力 | 待开始 |
 | **P7 五大量化策略** | 统一 Strategy trait；按方案顺序实现 CEX-DEX 跨市场套利、中频订单流 Alpha、动态 Funding 套利、RWA 永续、截面多因子 | 独立配置/测试/历史事件回放/成本模型/风险约束/样本外验证/PnL attribution | 待开始 |
 | **P8 ML 研究管线** | Python Polars/DuckDB/LightGBM baseline，PyTorch MPS 按需；Walk-Forward、Purged CV、Embargo、特征漂移、ONNX 导出 | 训练/推理特征一致性；资源上限避免 32GB 耗尽；Rust 推理集成测试 | 待开始 |
@@ -111,7 +111,7 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 - `rust-arm64` job：`macos-14` ARM64，执行 `cargo fmt`、`cargo clippy -D warnings`、`cargo test`、`cargo audit`、Python 3.12 的 PyO3 跨语言一致性测试；
 - 新增/改动文件已加 `mypy --strict` 门禁（避免被存量 883 错误阻塞，同时防止新债务）。
 
-后续阶段待补：`macos-15` 矩阵、`cargo-deny` 许可证白名单、回测可重复性测试；P3/P4 新增的 IPC 双进程与 `storage-sink` 端到端测试、`quant-storage` DuckDB 依赖构建配置尚未写入 `.github/workflows/ci.yml`（本地实跑通过，CI 接入登记在 `docs/p4/TODO.md`）。
+后续阶段待补：`macos-15` 矩阵、`cargo-deny` 许可证白名单、回测可重复性测试；P3/P4 新增的 IPC 双进程与 `storage-sink` 端到端测试、`quant-storage` DuckDB 依赖构建配置尚未写入 `.github/workflows/ci.yml`（本地实跑通过，CI 接入登记在 `docs/p4/TODO.md`）；P5 的 `quant-features` bench、`tests/test_rust_features.py` 与 maturin 重建步骤亦未写入 CI（登记在 `docs/p5/TODO.md`）。
 
 ## 7. 进入 P1 的前置阻塞项
 
@@ -129,6 +129,7 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 - 若 P3 `iceoryx2` 在 macOS ARM64 上的跨进程共享内存行为或兼容性不满足要求，按方案降级到 UDS fallback，不得静默丢事件。
   - 结论（P3 收口）：`iceoryx2 0.11` 在 macOS 26.5.2 ARM64 上双进程 `publish_subscribe::<[u8]>` 实测通过（往返、满缓冲丢弃可观测、配置不匹配拒绝、坏帧跳过），未触发降级；UDS fallback 仍按计划同时交付并验证。`kill -9` 崩溃后残留服务清理与 Linux 验证登记在 `docs/p3/TODO.md`。
 - 若 P6 复用 NautilusTrader/HftBacktest 的集成成本高于自研最小事件循环，需在进入 P7 前提交书面对比与基准结果。
+  - P5 结论：`quant-features` 在线增量与离线批量共用同一引擎（全部 9 档周期、分块 feed、JSON 助手逐字段相等），前缀截断与未来事件扰动测试证明无 look-ahead；book 路径 ≈0.86 µs/事件（≈1.17M events/s），trade 路径 ≈9.5 µs/事件（≈105k events/s，主要成本为每笔 `Decimal::ln`），量级满足 P7 中频订单流研究。乱序/水位线、多 symbol 调度、特征落盘、适配器 OI/metadata 产出与 CI 接入登记在 `docs/p5/TODO.md`，不阻塞进入 P6。
   - P4 结论：`arrow/parquet 60.3.0` 与 `duckdb 1.20001.0` 在本机 `aarch64-apple-darwin` 构建/运行通过；因三者声明 MSRV 1.88，workspace `rust-version` 由 1.85 调整为 1.88（未在 1.88 编译器实测，登记 `docs/p4/TODO.md`）；DuckDB 默认 `download-lib` 首次构建需网络。落盘正确性（含跨重启去重、v1→v2 schema evolution、DuckDB/Python 互操作）已实测；长时 soak、compaction/保留策略、多写者并发与 CI 接入登记在 `docs/p4/TODO.md`，不阻塞进入 P5。
 - 任何阶段出现真实资金交易路径、凭证泄露或测试结果伪造，立即停止并回滚。
 
@@ -264,3 +265,45 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 11. **MSRV 调整**：`arrow 60.3.0`/`parquet 60.3.0`/`duckdb 1.20001.0` 声明 `rust-version = "1.88"`，workspace `rust-version` 从 `"1.85"` 改为 `"1.88"`；未安装 1.88 工具链实测，登记 `docs/p4/TODO.md` A 类。
 
 未闭环/需确认事项统一登记在 `docs/p4/TODO.md`：A 类待确认（推送/PR、合并 `main`、远端 CI、`ci.yml` 接入 P4 新 crate/DuckDB 构建、MSRV 1.88 实测、长时 soak、compaction/retention）；B 类后续（适配器产出 OI/清算/metadata、raw 层保存交易所原始帧、schema evolution 高级形态、DuckDB 依赖构建/合规、多写者并发、Linux/Windows 验证、从 raw 重建/compaction CLI、与 Python 旧 Parquet 布局统一）；前序 P3-TODO-06（gateway 接入 IPC）已在 P4 解决，P3/P2 其余遗留仍有效。
+
+## 9.5 P5 实测完成记录（订单流特征引擎）
+
+- 分支：`feature/rust-quant-engine`（本地提交，未推送 `main`；推送/合并/远端 CI/MSRV/长时验证/特征落盘等待确认项见 `docs/p5/TODO.md`）
+- 范围：新 crate `quant-features`（`FeatureInterval` 9 档 `100ms`–`15m`、`FeatureConfig`、`FeatureValues`/`FeatureBar`、`FeatureError`、`FeatureEngine` 增量引擎、`compute_batch`/`compute_batch_json`、checked `Decimal` 数学、逐 symbol 状态机与 bar 累加器）；`quant-orderbook` 新增 `L2OrderBook::top_bids/top_asks`；`quant-py` 新增 `PyFeatureInterval`/`PyFeatureValues`/`PyFeatureBar`/`PyFeatureEngine`/`compute_features_batch_json`/`feature_intervals` 与错误映射 + 类型存根；`tests/test_rust_features.py`；`fixtures/p5/sample_events.jsonl`（13 条排序样例）；`examples/features.rs` CLI 示例；`benches/feature_bench.rs` 4 项基准；`docs/p5/{DESIGN,BENCH,TODO}.md`；**未接真实交易、未做特征落盘/持久化、未做 P6 回测**。
+- 实测记录时间：2026-12-31；环境 macOS 26.5.2（25F84）ARM64 / Apple M1 Pro / 32 GB；工具链 `rustc 1.101.0 (aarch64-apple-darwin)` / `cargo-audit 0.23.0`
+- 新增 workspace 成员：`rust/crates/quant-features`；运行时依赖仅复用 workspace 已有/核心库（`quant-core`、`quant-events`、`quant-orderbook`、`rust_decimal`、`serde`/`serde_json`、`thiserror`、`tracing`），dev 依赖 `clap`/`criterion`；`quant-py` 增加对 `quant-features` 的路径依赖；`rust/Cargo.lock` 新增 17 行；workspace `rust-version` 保持 `1.88`（P4 起）；所有 crate 仍 `#![forbid(unsafe_code)]`
+- 设计与基准文档：`docs/p5/DESIGN.md`（交付物、14 类特征公式与口径、9 档周期与 bar 对齐、引擎 API 与 payload 处理、gap/失效状态机、离线一致性与无 look-ahead 保证、PyO3 API 与错误映射、CLI、已知限制）、`docs/p5/BENCH.md`（4 项 Criterion + CLI 示例实测与口径）、`docs/p5/TODO.md`（A 类待确认 + B 类后续 + 前序遗留 C 类）、`rust/crates/quant-features/README.md`
+
+| 门禁 | 实测结果 |
+| --- | --- |
+| `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` | 通过（首次检查发现 P5 新文件未格式化，`cargo fmt --all` 后复检通过） |
+| `cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings` | 通过，0 错误 0 警告（修复：`feature_math` 的 `1 * MS` identity-op、`edge_cases` 的 `vec!` 无用分配；PyO3 8 参数 `compute_features_batch_json` 标注 `#[allow(clippy::too_many_arguments)]`） |
+| `cargo test --manifest-path rust/Cargo.toml --workspace` | **338 passed, 0 failed, 0 ignored**（P4 310 + `quant-features` 28：lib 单测 6（interval 3 + math 3）+ `edge_cases` 8 + `feature_math` 9 + `parity_and_lookahead` 5；`quant-orderbook` 10 不变；doc-tests 1 不变） |
+| 离线批处理 vs 在线增量一致性 | `online_incremental_matches_offline_batch_for_every_interval`：60 步合成流（186 事件，leader Binance USDm + follower Hyperliquid snapshot-only）在全部 9 档 interval 下逐条 `on_envelope` + `finish()` 与 `compute_batch` 输出**逐字段全等**；`chunked_feeds_match_single_envelope_feed`（chunk 1/2/7/50）与 `json_helpers_match_typed_batch` 同样全等；Python 侧 5 项测试中 trade/book/fixture 三组均断言 online == `on_events_json` == `compute_features_batch_json` |
+| 无 look-ahead 测试 | `no_lookahead_prefix_bars_match_full_stream`（截断 cutoff 前缀流与完整流在 `window_close_ns <= cutoff` 的 bar 逐字段相等）；`mutating_future_events_never_changes_past_bars`（cutoff 后全部事件价格/数量缩放，截止前 bar 不变、截止后 bar 改变）；跨所相关只用 `t - lag`（`lag >= 1`）历史 bar |
+| 特征精确数学与边界 | `feature_math` 9 项 + lib 单测覆盖：OFI=2.0/multi_level_ofi=4.0、obi=0.5、depth_imbalance≈1/13、microprice=100.425、spread=0.3、cvd=1.5、trade_imbalance=0.6、realized_vol≈|ln(100.20/100.21)|、slope=-0.0001、liquidity_withdrawal≈4/17、mid=100.35；funding z-score ≈1.2247/1.3416、恒 funding 为 0、oi_delta 10/-11 与 pct 0.1/-0.1；跨所 lag 相关=1；gap（显式 `GapEvent` 与 delta `ApplyOutcome::Gap`）失效直到 fresh snapshot、stale delta 不贡献 OFI；`edge_cases` 8 项覆盖 8 种非法配置、乱序错误字段、非法 envelope/JSON、空 batch/重复 finish、snapshot-only 逐 symbol 策略、多 symbol 确定性排序、畸形 payload 校验、`reset()` 后允许更早时间戳且 CVD 清零 |
+| `cargo audit --file rust/Cargo.lock` | 416 crate dependencies，0 漏洞，1 条允许告警（`chrono 0.4.46` unmaintained，RUSTSEC-2026-0543，退出码 0；P4 为 415 deps，新增 `quant-features` 未引入新告警） |
+| `cargo bench -p quant-features --bench feature_bench -- --warm-up-time 1 --measurement-time 2` | 4 项实跑（1000 事件 / 1s / depth 5）：`feature_engine/trade_tick_1000` 9.5147–9.5476 ms（中位 9.5300 ms，104.74–105.10 Kelem/s）；`feature_engine/book_delta_1000` 855.09–859.55 µs（中位 857.18 µs，1.1634–1.1695 Melem/s）；`compute_batch/trade_tick_1000` 9.4942–9.5366 ms（中位 9.5130 ms，104.86–105.33 Kelem/s）；`compute_batch/book_delta_1000` 853.28–855.12 µs（中位 854.20 µs，1.1694–1.1720 Melem/s）；在线与批量成本区间重叠（见 `docs/p5/BENCH.md` §3） |
+| `cargo run --release -p quant-features --example features -- --input fixtures/p5/sample_events.jsonl --interval 1s --depth-levels 5` | stderr 摘要 `{"events":13,"bars":4,"symbols":2,"interval":"1s"}`；stdout 4 行 bar JSON（binance 3 + hyperliquid 1），首 bar 展示 bar 内累计 OFI=2.25/multi_level_ofi=5.75/liquidity_withdrawal≈0.1944 保留 + 0.6s 显式 GapEvent 后 `book_usable=false` 且收盘快照类特征为 0；`cvd` 跨 bar 延续（0.0123 → 0.0123 → -0.4877） |
+| PyO3 绑定与 Python 互操作 | `uv run --no-sync maturin develop -m rust/crates/quant-py/Cargo.toml` 成功安装 `crypto-quant-core-0.1.0`；`uv run --no-sync pytest tests/test_rust_features.py -q` **5 passed**（interval 暴露/解析、trade 精确值与三路一致性、book 特征与 snapshot-only/cross_venue 参数、fixtures/p5 13 事件→4 bar 流式==批量、错误映射与 `reset()`）；`ruff check` 通过；`mypy --strict stubs/crypto_quant_core.pyi tests/test_rust_features.py` 无错误 |
+| `uv run pytest tests/ -q -m "not live" --basetemp=/tmp/p5_pytest_tmp` | **643 passed, 8 deselected, 1 warning**（P4 基线 638 + 5 项 `tests/test_rust_features.py`） |
+| `TMPDIR=/tmp uv run --no-sync mypy .` | **883 errors in 94 files**（与 P0–P4 基线持平；checked 223 source files，较 P4 多 1 个新测试文件） |
+
+关键实现决策与实测修正：
+
+1. **事件时间与发射**：effective ts = `exchange_ts_ns` 否则 `receive_ts_ns`；effective ts 倒退返回 `OutOfOrderTimestamp{symbol,last_ns,received_ns}` 且不修改状态；`on_envelope` 先用事件时间关闭所有 `window_close_ns <= ts` 的打开 bar（排序后返回）再把新事件写入其桶；bar 只在有 snapshot/delta/trade/funding/OI 时打开，不合成空 bar；`finish()` 幂等、可重复调用；`reset()` 清空状态/跨所样本/`last_ts_ns` 但保留配置。
+2. **单一引擎保证离线/在线一致**：`compute_batch` 就是 `FeatureEngine::new` + `on_envelopes` + `finish`，不存在独立批量实现；`on_envelope_json`/`compute_batch_json` 复用同路径；测试用 `FeatureBar` 全字段 `PartialEq` 锁定 9 档周期/分块/JSON/前缀/未来扰动一致性。
+3. **全程精确 Decimal**：`math.rs` 提供 checked `add/sub/mul/div/neg/ratio/checked_ln/checked_sqrt/pearson`；直接对 Decimal 取负改为 `Decimal::ZERO.checked_sub` 包装（避免 panic）；所有分母 0/样本不足/不可用分支返回 0；`rust_decimal::MathematicalOps` 提供 `ln`/`sqrt` 域错误转 `FeatureError::Arithmetic`。
+4. **OFI 口径**：top-of-book 与多档均按 Cont–Kukanov–Stoikov 单侧公式在「上一次被接受状态 → 当前状态」上计算并累加；多档按 index 对齐、缺失档按增/删量处理；`prev_levels` 仅在可用快照/被接受 delta 后更新，因此 gap 后首笔 delta 贡献 0，snapshot 重建 baseline。`L2OrderBook::top_bids/top_asks(limit)` 提供 best-first 读取。
+5. **gap/失效**：`OrderBookDelta` 的 `ApplyOutcome::Gap` 与显式 `MarketEvent::Gap` 都调 `reset_book()`（`book_usable=false`、book 指标清零、`prev_levels=None`、`peak_depth=None`）并 `warn!`；bar 内已累计 OFI 不回滚；`DuplicateOrStale`/`RequiresSnapshot` 忽略且不贡献 OFI；`ConnectionState/Candle/InstrumentMetadata/Liquidation` 只推进时钟不改特征。
+6. **snapshot-only 策略**：`FeatureConfig` 支持全局 `sequence_policy` 与 `symbol_sequence_policies` 逐 symbol 覆盖；Hyperliquid 无序列快照需 `SequencePolicy::HyperliquidSnapshotOnly`，否则 book 不可用（测试覆盖默认不可用与显式可用两种路径，Python 侧 `symbol_policies` 参数同）。
+7. **流动性撤回/深度特征**：peak 在 bar 打开时以 `last_depth_total` 初始化，快照重置 peak（不把正常快照当撤单），gap 清空 peak；`liquidity_withdrawal = max((peak - depth) / peak)`；`microprice = (ask*bid_qty + bid*ask_qty)/(bid_qty+ask_qty)`、`spread = ask-bid`、`mid = (bid+ask)/2` 均在 bar 收盘取可用 book 值。
+8. **funding/OI 口径**：`funding_zscore` 用最近 `funding_window` 个原始观测的总体标准差（<3 或 std=0 为 0），在 funding 事件到达时更新并沿用到后续 bar；`oi_delta` 的 bar 开盘 OI 取上一 bar 末 OI、无历史取本 bar 首观测（故首观测 delta=0），`oi_delta_pct` 在开盘 OI 为 0/未知时为 0。
+9. **跨所 lead-lag**：`CrossVenuePair{leader,follower}`，follower 不可重复、`lag>=1 && lag<window`；bar 收尾时 close mark 取 `mid_price>0 ? mid_price : last_trade_price` 写入 `bar_closes`（保留 `window+lag+3` 条）；按 `window_open_ns` 精确匹配 `follower t / t-1` 与 `leader t-lag / t-lag-1`，缺失 bar 跳过不 forward fill；滚动 Pearson 样本截断到 `window`，<3 对或零方差返回 0，结果 clamp `[-1,1]`。
+10. **配置校验**：`FeatureConfig::validate` 拒绝 depth 0 或 >50、funding_window<3、cross_venue_window<3、lag 0 或 ≥window、leader==follower、重复 follower；`FeatureEngine::new`/`compute_batch` 统一校验；`FeatureInterval::FromStr` 接受 `1sec`/`1000ms` 别名，非法返回 `InvalidInterval`。
+11. **PyO3 绑定**：输入仅 JSON 字符串（`on_event_json`/`on_events_json`/`compute_features_batch_json`），Decimal 输出一律为精确字符串（`PyFeatureValues` 18 个 Decimal + `trade_count` + `volume` + `book_usable`，`to_dict` 返回普通 dict）；`cross_venue_pairs`/`symbol_policies` 用 Python list-of-tuples 传参（PyO3 0.30 提取验证可用），policy 名大小写不敏感多别名；错误映射 `InvalidConfig/InvalidInterval/OutOfOrderTimestamp → ValueError(InvalidEventError)`、`Json → SerializationError`、`Arithmetic → QuantArithmeticError`、`Event → 既有事件映射`；存根同步追加。
+12. **fixtures 修正**：直接对 `fixtures/p4/sample_events.jsonl` 运行示例会报 `line 13: out-of-order ...`（P4 样例中次日的 trade 排在同日连接状态事件之前）；新建 `fixtures/p5/sample_events.jsonl`：按 effective ts 排序并重编号 sequence 1..=13，附 `fixtures/p5/README.md` 说明；示例与 Python 测试共用该文件。
+13. **测试夹具修正**：首次 `cargo fmt --check` 暴露新文件未格式化；workspace clippy 暴露 `feature_math` 的 `1 * MS` identity-op 与 `edge_cases` 的 `vec!` 无用分配，均已修复后复跑通过。
+14. **基准结论**：book 路径 ≈0.86 µs/事件（≈1.17M events/s），trade 路径 ≈9.5 µs/事件（≈105k events/s，慢约 11 倍，主要成本为每笔 `Decimal::ln` 与 Decimal 乘除）；在线 `feature_engine/*` 与批量 `compute_batch/*` 成本区间重叠，验证无隐藏快路径。
+
+未闭环/需确认事项统一登记在 `docs/p5/TODO.md`：A 类待确认（推送/PR、合并 `main`/tag、CI 接入 P5 步骤、MSRV 1.88 实测、大规模/长时 soak、特征落盘与 `quant-storage` 集成方案）；B 类后续（乱序/水位线缓冲、多 symbol 调度扩展、跨所 lag/对齐限制、波动/斜率/失衡口径细化、funding/OI 口径确认、适配器产出 OI/metadata/liquidation（承 P4-TODO-07）、特征输出到存储/IPC、Python 绑定对象直传/GIL、三类未消费事件、性能优化与 bench 回归门禁、Linux/Windows 验证、rustdoc/API 稳定）；前序 P4/P3/P2 遗留仍有效。

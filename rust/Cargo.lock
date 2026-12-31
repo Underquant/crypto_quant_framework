@@ -2278,6 +2278,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "quant-features"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "criterion",
+ "quant-core",
+ "quant-events",
+ "quant-orderbook",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "quant-gateway"
 version = "0.1.0"
 dependencies = [
@@ -2345,6 +2361,7 @@ dependencies = [
  "pyo3",
  "quant-core",
  "quant-events",
+ "quant-features",
  "quant-orderbook",
  "rust_decimal",
  "serde_json",

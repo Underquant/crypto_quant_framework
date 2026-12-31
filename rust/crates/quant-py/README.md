@@ -1,8 +1,9 @@
 # quant-py (`crypto_quant_core`)
 
-PyO3/maturin binding exposing `quant-core`, `quant-events`, and `quant-orderbook`
-to the existing Python framework. Python `float` is rejected at the decimal
-boundary; exact decimals cross as `Decimal`/`str`/`int` only.
+PyO3/maturin binding exposing `quant-core`, `quant-events`, `quant-orderbook`,
+and (P5) `quant-features` to the existing Python framework. Python `float` is
+rejected at the decimal boundary; exact decimals cross as `Decimal`/`str`/`int`
+only.
 
 ## Error mapping
 
@@ -56,6 +57,41 @@ delta quantities, sorted strictly positive snapshots with `is_snapshot=True`).
 `PyL2OrderBook` re-validates snapshots/deltas on apply and refuses to use a book
 without a known sequence baseline. Enum classes expose both PascalCase variants
 and `SCREAMING_SNAKE_CASE` aliases matching Python enums.
+
+## Feature engine (P5)
+
+`PyFeatureInterval`, `PyFeatureValues`, `PyFeatureBar`, `PyFeatureEngine`,
+`compute_features_batch_json(envelopes_json, interval, *, ...)` and
+`feature_intervals()` expose `quant-features`.
+
+- `PyFeatureInterval.parse("1s")` / `.all()` return the 9 supported intervals
+  (`100ms`, `250ms`, `500ms`, `1s`, `5s`, `15s`, `1m`, `5m`, `15m`); aliases
+  `1sec`/`1000ms` parse to `1s`. Invalid labels raise `ValueError`.
+- `PyFeatureEngine(interval, *, depth_levels=5, funding_window=30,
+  cross_venue_window=20, cross_venue_lag=1, cross_venue_pairs=None,
+  symbol_policies=None)` accepts `cross_venue_pairs` as
+  `[(leader_id, follower_id), ...]` and `symbol_policies` as
+  `[(instrument_id, policy_name), ...]` where policy names are
+  `binance_usdm` (`binance-usdm`), `binance_spot` (`binance-spot`),
+  `hyperliquid_snapshot_only` (`snapshot_only`), or `binance_legacy`
+  (`legacy`), case-insensitively. Config validation errors raise `ValueError`.
+- Methods: `on_event_json(json_str)`, `on_events_json(json_array_str)`,
+  `finish()`, `reset()`; getters `interval`, `depth_levels`, `funding_window`,
+  `cross_venue_window`, `cross_venue_lag`, `last_ts_ns`.
+- `PyFeatureBar` / `PyFeatureValues` expose every field as exact decimal
+  `str` (plus `trade_count: int`, `book_usable: bool`) and `to_dict()`; `symbol`
+  is the canonical symbol string; `interval` is a `PyFeatureInterval`.
+- Error mapping: invalid config/interval -> `ValueError`; out-of-order event
+  timestamp -> `InvalidEventError` (a `ValueError`); invalid envelope JSON ->
+  `SerializationError` (`RuntimeError`); arithmetic failure ->
+  `QuantArithmeticError` (`ArithmeticError`); domain event errors map through
+  the existing envelope mapping.
+- `compute_features_batch_json` returns the same bars as feeding each line
+  through `on_event_json` + `finish()`, and the same as the Rust
+  `compute_batch_json` helper.
+
+See `tests/test_rust_features.py` for exact-value parity tests (online vs
+batch vs Rust helper), fixture replay, error mapping and `reset()`.
 
 Build with `uv run maturin develop --manifest-path rust/crates/quant-py/Cargo.toml`.
 Type stubs: `../../../stubs/crypto_quant_core.pyi`.
