@@ -27,7 +27,9 @@ use quant_events::{
     Candle, ConnectionState, ConnectionStateEvent, FundingEvent, GapAction, GapEvent,
     OrderBookDelta, OrderBookLevel, OrderBookSnapshot, TickSide, TradeTick,
 };
-use quant_orderbook::{ApplyOutcome, L2OrderBook, SequenceOutcome, SequenceValidator};
+use quant_orderbook::{
+    ApplyOutcome, L2OrderBook, SequenceOutcome, SequencePolicy, SequenceValidator,
+};
 
 // Core invariant errors subclass the matching Python built-in so legacy
 // `except ValueError` handlers keep working while preserving typed variants.
@@ -1811,7 +1813,9 @@ impl PySequenceValidator {
     #[new]
     fn new() -> Self {
         Self {
-            inner: SequenceValidator::new(),
+            // Keep the P1-visible Python contract (gap fields / overlap rules)
+            // unchanged while the Rust gateways use SequencePolicy::BinanceUsdm.
+            inner: SequenceValidator::with_policy(SequencePolicy::BinanceLegacy),
         }
     }
 
@@ -1855,7 +1859,7 @@ impl PyL2OrderBook {
     #[new]
     fn new(symbol: PyInstrumentId) -> Self {
         Self {
-            inner: L2OrderBook::new(symbol.inner),
+            inner: L2OrderBook::with_policy(symbol.inner, SequencePolicy::BinanceLegacy),
         }
     }
 

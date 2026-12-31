@@ -78,7 +78,7 @@ import asyncio
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -191,7 +191,7 @@ HYPERLIQUID_CTX_KEEP_COINS = ("BTC", "ETH")
 # Helpers
 # ---------------------------------------------------------------------------
 def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def dumps_pretty(obj: Any) -> str:
@@ -240,6 +240,7 @@ async def _request_with_status(
         else:
             resp = await client.post(url, json=json_body)
         elapsed = time.monotonic() - t0
+        parse_error: str | None
         try:
             payload = json.loads(resp.content)
         except ValueError as exc:
@@ -500,7 +501,7 @@ async def record_binance_rest(client: httpx.AsyncClient, meta: dict[str, Any]) -
     meta["rest"] = rest_info
 
 
-async def _ws_connect_retry(url: str):
+async def _ws_connect_retry(url: str) -> tuple[Any | None, int, list[str]]:
     """Connect with retries; returns (websocket, attempts, errors)."""
     errors: list[str] = []
     for attempt in range(1, WS_CONNECT_RETRIES + 1):
@@ -523,11 +524,11 @@ async def _ws_recv_text(ws: Any, timeout: float) -> str | None:
     """Receive one text message; None on timeout. Raises on closed connection."""
     try:
         msg = await asyncio.wait_for(ws.recv(), timeout=timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return None
     if isinstance(msg, (bytes, bytearray)):
         return msg.decode("utf-8", errors="replace")
-    return msg
+    return str(msg)
 
 
 def _parse_json_line(text: str) -> Any | None:
@@ -593,7 +594,7 @@ async def _probe_ws_url(name: str, url: str, seconds: float) -> dict[str, Any]:
         res["elapsed_seconds"] = round(time.monotonic() - t0, 3)
         try:
             await ws.close()
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110
             pass
     res["counts_by_stream"] = dict(sorted(counts_stream.items()))
     res["counts_by_event_type_e"] = dict(sorted(counts_e.items()))
@@ -685,7 +686,7 @@ async def probe_binance_agg_trade_and_mark_price() -> dict[str, Any]:
 async def _binance_ws_reader(
     source: str,
     ws: Any,
-    queue: "asyncio.Queue[tuple[str, int, str | None, str | None]]",
+    queue: asyncio.Queue[tuple[str, int, str | None, str | None]],
 ) -> None:
     """Pump raw messages of one routed connection into the merged queue.
 
@@ -825,7 +826,7 @@ async def record_binance_ws(
         FAILURES.append(("binance_ws", entry["error"]))
         return {"events": 0, "by_e": {}, "by_stream": {}, "by_source": {}}
 
-    queue: "asyncio.Queue[tuple[str, int, str | None, str | None]]" = asyncio.Queue()
+    queue: asyncio.Queue[tuple[str, int, str | None, str | None]] = asyncio.Queue()
     readers = [
         asyncio.create_task(_binance_ws_reader(name, ws_conn, queue))
         for name, ws_conn in sockets.items()
@@ -858,7 +859,7 @@ async def record_binance_ws(
                 source, ts_ns, text, closed_err = await asyncio.wait_for(
                     queue.get(), timeout=remaining
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 source, text, closed_err = None, None, None
             if source is not None:
                 conn_entry = entry["connections"][source]
@@ -978,7 +979,7 @@ async def record_binance_ws(
         for ws_conn in sockets.values():
             try:
                 await ws_conn.close()
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001, S110
                 pass
 
     entry["event_count"] = len(records)
@@ -1013,7 +1014,10 @@ async def record_binance_ws(
         if entry["error"] is None:
             entry["error"] = "REST depth snapshot was not captured during the WS window"
     else:
-        last = aligned_snapshot.get("lastUpdateId")
+        last_raw = aligned_snapshot.get("lastUpdateId")
+        if not isinstance(last_raw, int):
+            raise ValueError("aligned depth snapshot is missing integer lastUpdateId")
+        last = last_raw
         depths = [
             r["msg"]["data"]
             for r in records
@@ -1021,16 +1025,22 @@ async def record_binance_ws(
             and isinstance(r["msg"].get("data"), dict)
             and r["msg"]["data"].get("e") == "depthUpdate"
         ]
-        dropped = [d for d in depths if d.get("u", 0) <= last]
-        remaining = [d for d in depths if d.get("u", 0) > last]
-        first = remaining[0] if remaining else None
+        dropped_depth = [d for d in depths if d.get("u", 0) <= last]
+        kept_depth = [d for d in depths if d.get("u", 0) > last]
+        first_depth = kept_depth[0] if kept_depth else None
         # Official USD-M rule: drop u < lastUpdateId; first processed event must
         # satisfy U <= lastUpdateId <= u; later events must satisfy pu == prev u.
         # Applied (conservative, also satisfies the Spot form): drop u <= lastUpdateId
         # and require U <= lastUpdateId < u on the first kept event.
-        first_usdm = bool(first and first.get("U", 0) <= last <= first.get("u", -1))
-        first_spot = bool(first and first.get("U", 0) <= last + 1 <= first.get("u", -1))
-        first_strict = bool(first and first.get("U", 0) <= last < first.get("u", -1))
+        first_usdm = bool(
+            first_depth and first_depth.get("U", 0) <= last <= first_depth.get("u", -1)
+        )
+        first_spot = bool(
+            first_depth and first_depth.get("U", 0) <= last + 1 <= first_depth.get("u", -1)
+        )
+        first_strict = bool(
+            first_depth and first_depth.get("U", 0) <= last < first_depth.get("u", -1)
+        )
         first_ok = first_strict
         entry["sync_alignment"] = {
             "official_rule_usdm": (
@@ -1050,10 +1060,10 @@ async def record_binance_ws(
             .get("depth", {})
             .get("captured_after_depth_events"),
             "depth_events_total": len(depths),
-            "dropped_u_le_last_update_id": len(dropped),
-            "queued_after_snapshot": len(remaining),
+            "dropped_u_le_last_update_id": len(dropped_depth),
+            "queued_after_snapshot": len(kept_depth),
             "first_after_snapshot": (
-                {k: first.get(k) for k in ("U", "u", "pu")} if first else None
+                {k: first_depth.get(k) for k in ("U", "u", "pu")} if first_depth else None
             ),
             "first_satisfies_U_le_lastUpdateId_le_u": first_usdm,
             "first_satisfies_U_le_lastUpdateId_lt_u": first_strict,
@@ -1061,8 +1071,8 @@ async def record_binance_ws(
             "accepted": first_ok,
             "live_verified_during_recording": verified_live,
             "pu_chain_contiguous_after_snapshot": all(
-                remaining[i].get("pu") == remaining[i - 1].get("u")
-                for i in range(1, len(remaining))
+                kept_depth[i].get("pu") == kept_depth[i - 1].get("u")
+                for i in range(1, len(kept_depth))
             ),
             "depth_events_source_connection": "public",
             "note": (
@@ -1200,7 +1210,7 @@ async def record_hyperliquid_rest(client: httpx.AsyncClient, meta: dict[str, Any
     meta["rest"] = rest_info
 
 
-async def record_hyperliquid_ws(meta: dict[str, Any]) -> dict[str, int]:
+async def record_hyperliquid_ws(meta: dict[str, Any]) -> dict[str, Any]:
     ws, attempts, connect_errors = await _ws_connect_retry(HYPERLIQUID_WS_URL)
     entry: dict[str, Any] = {
         "url": HYPERLIQUID_WS_URL,
@@ -1268,13 +1278,15 @@ async def record_hyperliquid_ws(meta: dict[str, Any]) -> dict[str, int]:
                         entry["pong_raw"] = parsed
                     elif channel == "l2Book":
                         l2book_events += 1
-            if now >= WS_MIN_RECORD_SECONDS:
-                if l2book_events >= HYPERLIQUID_WS_TARGET_L2BOOK_EVENTS:
-                    entry["stop_reason"] = (
-                        f"min_duration_{WS_MIN_RECORD_SECONDS}s_and_target_"
-                        f"{HYPERLIQUID_WS_TARGET_L2BOOK_EVENTS}_l2Book_events_reached"
-                    )
-                    break
+            if (
+                now >= WS_MIN_RECORD_SECONDS
+                and l2book_events >= HYPERLIQUID_WS_TARGET_L2BOOK_EVENTS
+            ):
+                entry["stop_reason"] = (
+                    f"min_duration_{WS_MIN_RECORD_SECONDS}s_and_target_"
+                    f"{HYPERLIQUID_WS_TARGET_L2BOOK_EVENTS}_l2Book_events_reached"
+                )
+                break
     except Exception as exc:  # noqa: BLE001 - keep partial recording
         entry["error"] = f"websocket recv failed: {type(exc).__name__}: {exc}"
     finally:
@@ -1283,7 +1295,7 @@ async def record_hyperliquid_ws(meta: dict[str, Any]) -> dict[str, int]:
         entry["elapsed_seconds"] = round(time.monotonic() - t0, 3)
         try:
             await ws.close()
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110
             pass
 
     entry["event_count"] = len(records)
@@ -1323,7 +1335,7 @@ def _init_meta(exchange: str) -> dict[str, Any]:
         "exchange": exchange,
         "access": "public market data only; no API key, no private key, no signed requests",
         "recorded_at_utc": utc_now_iso(),
-        "recorded_date_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "recorded_date_utc": datetime.now(UTC).strftime("%Y-%m-%d"),
         "script": "scripts/record_p2_market_fixtures.py",
         "command": "uv run python scripts/record_p2_market_fixtures.py",
         "rest_timeout_seconds": HTTP_TIMEOUT_SECONDS,

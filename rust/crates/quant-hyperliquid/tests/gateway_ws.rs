@@ -846,19 +846,28 @@ async fn server_close_triggers_reconnect_and_full_resubscribe() {
 }
 
 #[tokio::test]
-async fn error_frames_bad_payloads_and_unknown_channels_do_not_break_stream() {
+async fn error_frame_triggers_resubscribe_while_bad_payloads_and_unknown_channels_are_tolerated() {
     let rest = unavailable_rest_server().await;
+    let connections = Arc::new(AtomicUsize::new(0));
+    let connections_on_server = Arc::clone(&connections);
     let server = MockWsServer::start(move |mut session: WsSession| {
+        let connections = Arc::clone(&connections_on_server);
         async move {
             for _ in 0..3 {
                 if session.recv_text(WAIT).await.is_none() {
                     return;
                 }
             }
-            // 1. Documented-as-possible error channel frame.
-            session
-                .send_text(r#"{"channel":"error","data":"Invalid subscription"}"#)
-                .await;
+            let connection_index = connections.fetch_add(1, Ordering::SeqCst);
+            if connection_index == 0 {
+                // 1. Documented-as-possible error channel frame: the gateway must
+                // treat it as a rejected subscription and reconnect to resubscribe.
+                session
+                    .send_text(r#"{"channel":"error","data":"Invalid subscription"}"#)
+                    .await;
+                while session.recv_text(Duration::from_secs(2)).await.is_some() {}
+                return;
+            }
             // 2. Malformed frame (not JSON).
             session.send_text("this is not json").await;
             // 3. Unknown channel.
@@ -912,8 +921,16 @@ async fn error_frames_bad_payloads_and_unknown_channels_do_not_break_stream() {
         stats.errors, 4,
         "error frame + malformed frame + unknown channel + unsolicited coin: {stats:?}"
     );
-    assert_eq!(stats.connects, 1, "errors must not force a reconnect");
-    assert_eq!(stats.reconnects, 0);
+    assert_eq!(
+        connections.load(Ordering::SeqCst),
+        2,
+        "error frame must force exactly one reconnect and resubscribe"
+    );
+    assert_eq!(stats.connects, 2, "both connections counted as established");
+    assert_eq!(
+        stats.reconnects, 1,
+        "one backoff reconnect after the error frame"
+    );
     assert_eq!(stats.gaps, 0, "snapshot-only venues never emit gap counts");
     assert_eq!(stats.snapshots, 1);
     assert_eq!(partition.snapshots.len(), 1);
@@ -937,8 +954,9 @@ async fn error_frames_bad_payloads_and_unknown_channels_do_not_break_stream() {
     let states = partition.states();
     assert_eq!(states.first(), Some(&ConnectionState::Connected));
     assert_eq!(states.last(), Some(&ConnectionState::Disconnected));
-    assert_eq!(partition.connected_count(), 1);
-    assert_eq!(stats.disconnects, 1);
+    assert_eq!(partition.connected_count(), 2);
+    assert!(states.contains(&ConnectionState::Reconnecting));
+    assert_eq!(stats.disconnects, 2);
 }
 
 #[tokio::test]

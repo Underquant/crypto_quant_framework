@@ -168,12 +168,17 @@ P1 已更新 CI（`.github/workflows/ci.yml`）：
 | --- | --- |
 | `cargo fmt --manifest-path rust/Cargo.toml --all -- --check` | 通过 |
 | `cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings` | 通过，0 错误 0 警告 |
-| `cargo test --manifest-path rust/Cargo.toml --workspace` | **165 passed, 0 failed, 0 ignored**（core 26、events 6、orderbook 10、gateway 16、binance 58、hyperliquid 42、market-gateway 7） |
+| `cargo test --manifest-path rust/Cargo.toml --workspace` | **166 passed, 0 failed, 0 ignored**（core 26、events 6、orderbook 10、gateway 16、binance 59、hyperliquid 42、market-gateway 7） |
 | `cargo audit --file rust/Cargo.lock` | 0 漏洞，1 条允许告警（`chrono` unmaintained，RUSTSEC-2026-0543，退出码 0） |
 | `cargo bench -p quant-binance` / `-p quant-hyperliquid` | `--no-run` 通过并实跑完成（示例值：`binance/parse_depth_update` ≈2.33 ms、`binance/apply_synced_delta` ≈846 µs、`hyperliquid/parse_l2book_ws` ≈47.7 µs、`hyperliquid/apply_snapshot_replacement` ≈1.61 µs；随机器波动，仅作基线） |
 | `cargo run -p market-gateway -- --venue binance-usdm --fixture-dir fixtures/p2/binance_usdm` | `events=330`（snapshot 1 + deltas 130 + trades 184 + funding 15），`gap_events=0`，`dropped=0` |
 | `cargo run -p market-gateway -- --venue hyperliquid --fixture-dir fixtures/p2/hyperliquid` | `events=245`（snapshot 4 + trades 196 + funding 45），`gap_events=0`，`dropped=0` |
 | 公开行情静态审计（`public_only_audit` 3 项） | 通过：4 个 crate/应用源码无凭证、签名、私有或下单端点；仅 `RUST_LOG` 读取环境变量 |
+| `maturin develop` 后 `pytest tests/ -q -m "not live"` | **631 passed, 8 deselected, 1 warning**（含 `tests/test_rust_core_parity.py` 18 passed；P1 基线持平） |
+| 全库 `mypy .` | **883 errors in 94 files**（P1 基线持平；录制脚本已过 `ruff` 与 `mypy --strict`） |
+| 独立评审（`docs/P2_REVIEW.md`） | 评审结论“需修复”（B01 阻断、H01–H05 高、M01–M08 中）；B01/H01/H02/H03/H05/M01/M07/M08 及文档已修复并复核（见该文档 §7），H04/M02–M06 及新增事项登记 `docs/p2/TODO.md` P2-TODO-12/13/14 |
+
+> 说明：`quant-gateway` 暂无 Criterion bench / 独立 `tests/` 文件与实际 `tracing` 调用（相对 §1 交付项未达标），已登记 `P2-TODO-14(e)`；真实公开端点长时在线 soak 未执行（`P2-TODO-05`）。
 
 关键实现决策与联调修复：
 

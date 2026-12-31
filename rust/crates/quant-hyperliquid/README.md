@@ -62,7 +62,7 @@ Hyperliquid 公开行情网关（Rust/Tokio）：`POST /info` 公开 REST + 公�
 
 ### `error` 频道与容错
 
-- 官方订阅文档未列出 `channel:"error"`（未文档化，但实录早期确实出现：订阅信封错误时返回 `{"channel":"error","data":"..."}`）。网关收到后 `tracing::warn!` + `errors += 1`，**保持连接继续读**。
+- 官方订阅文档未列出 `channel:"error"`（未文档化，但实录早期确实出现：订阅信封错误时返回 `{"channel":"error","data":"..."}`）。网关收到后 `errors += 1` + warn，并按核查文档 R10 视为订阅被拒：结束当前连接、按退避重连并重新发送全部订阅，避免某个订阅静默死亡而连接仍显示健康。
 - 其余不致命异常同样只计数 + warn，不崩溃：非法 JSON/协议错误（parse error）、未知 channel、未订阅 coin 的 `l2Book`/`trades`/`activeAssetCtx`、coin 与 instrument 不匹配、非法数值。
 - 发布路径只用 `EventPublisher::try_publish`（有界队列），不 `await` 队列；`PublishError::Full/Closed` → `queue_drops += 1` + warn，读循环继续（`l2Book` 每条都是全量快照，丢一条可被下一条自然替换）。
 
@@ -77,7 +77,8 @@ Hyperliquid 公开行情网关（Rust/Tokio）：`POST /info` 公开 REST + 公�
 | `activeAssetCtx` | coin 已订阅且 `ctx.funding` 可解析 | `MarketEvent::FundingEvent` | `funding_rate=ctx.funding`、`is_settled=false`、`next_funding_time=None`、`exchange_ts_ns=None` |
 | 连接建立 / 断开 / 重连中 / 失去活性 | — | `MarketEvent::ConnectionState` | `symbol=None`、`reason`（如 `"shutdown"`、错误文本、静默毫秒数） |
 | `subscriptionResponse` / `pong` | — | 无事件 | 仅更新监控/日志（pong 同时清 pong 超时） |
-| `error` / 未知 channel / 解析失败 | — | 无事件 | `errors += 1` + warn |
+| `error`（订阅被拒） | — | 无事件 | `errors += 1` + warn，结束连接并按退避重连重订阅 |
+| 未知 channel / 解析失败 | — | 无事件 | `errors += 1` + warn，不中断连接 |
 
 所有事件发布前都执行 `MarketEvent::validate()`；时间戳只用 `TimestampNs::from_epoch_ms` 升位与 `EventTimestamps` 捕获，四时基不混用；价格/数量只用 `quant_core::decimal_from_str` 精确十进制解析（无浮点）。
 
@@ -166,7 +167,7 @@ cargo bench --manifest-path rust/Cargo.toml -p quant-hyperliquid   # 可选：�
 - `tests/symbols.rs`：符号规范化（`BTC`、`kPEPE`、`xyz:TSLA` 保留；`@107`、`PURR/USDC`、空白/控制字符/非法字符拒绝）、`is_spot_coin`、`HyperliquidMeta` 解析/反查/非法负载拒绝。
 - `tests/config.rs`：默认配置与 16 种非法配置拒绝（空/重复/spot coin、非法 URL/scheme、gateway 子配置非法）。
 - `tests/messages.rs`：合成帧测试（协议违规 → `Protocol`、零量档剔除与排序、side 不猜测、activeAssetCtx 可选/可空字段容错、trades 数组）。
-- `tests/gateway_ws.rs`（`MockWsServer` 端到端）：订阅信封逐字校验、全量替换（第二条快照不含第一条档位）、trades 两侧、FundingEvent、连接状态与统计；`include_*` 开关；pong 超时重连（`connects >= 2`、`pings_sent >= 1`）；正常 pong 保持连接不重连；服务端 close 后重连并重新发送完整订阅；error/坏帧/未知 channel/未订阅 coin 不崩溃且后续快照正常发布；队列满不阻塞读循环（`queue_drops` 计数）。
+- `tests/gateway_ws.rs`（`MockWsServer` 端到端）：订阅信封逐字校验、全量替换（第二条快照不含第一条档位）、trades 两侧、FundingEvent、连接状态与统计；`include_*` 开关；pong 超时重连（`connects >= 2`、`pings_sent >= 1`）；正常 pong 保持连接不重连；服务端 close 后重连并重新发送完整订阅；`error` 帧触发重连重订阅，坏帧/未知 channel/未订阅 coin 只计数不崩溃且后续快照正常发布；队列满不阻塞读循环（`queue_drops` 计数）。
 - `tests/rest.rs`（`MockHttpServer`）：`meta` / `meta_and_asset_ctxs` / `l2_book` 解析与请求体校验、按类型扣权重（2/20）、429 + `Retry-After: 1` → `RateLimited{retry_after_ms:1000}` 且桶被惩罚、重试等待、418 缺省惩罚、5xx → `Transport` 不惩罚、URL 校验与缺省端点。
 
 Bench（Criterion，`sample_size(20)`，小样本快速跑）：

@@ -169,11 +169,11 @@ pub fn parse_retry_after_ms(value: &str) -> Option<u64> {
     if let Ok(seconds) = trimmed.parse::<u64>() {
         return seconds.checked_mul(1_000);
     }
-    trimmed.parse::<f64>().ok().map(|seconds| {
+    trimmed.parse::<f64>().ok().and_then(|seconds| {
         if seconds.is_finite() && seconds >= 0.0 {
-            (seconds * 1_000.0).round() as u64
+            Some((seconds * 1_000.0).round() as u64)
         } else {
-            0
+            None
         }
     })
 }
@@ -254,6 +254,9 @@ mod tests {
         assert_eq!(parse_retry_after_ms(" 1.5 "), Some(1_500));
         assert_eq!(parse_retry_after_ms(""), None);
         assert_eq!(parse_retry_after_ms("Wed, 21 Oct 2015 07:28:00 GMT"), None);
+        assert_eq!(parse_retry_after_ms("-5"), None);
+        assert_eq!(parse_retry_after_ms("inf"), None);
+        assert_eq!(parse_retry_after_ms("NaN"), None);
         assert_eq!(parse_used_weight("1234\n"), Some(1_234));
         assert_eq!(parse_used_weight("abc"), None);
     }

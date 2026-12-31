@@ -283,6 +283,7 @@ impl HyperliquidMarketData {
                 publisher: &publisher,
                 stats: &mut stats,
                 backoff: &mut backoff,
+                subscription_error: None,
             };
             session.drive(&mut shutdown).await;
         }
@@ -579,6 +580,10 @@ struct Session<'a> {
     publisher: &'a EventPublisher,
     stats: &'a mut GatewayStats,
     backoff: &'a mut ExponentialBackoff,
+    /// Set when the venue reports a subscription-level `error` frame; the read
+    /// loop exits so the connection is re-established and subscriptions are
+    /// re-sent (R10) instead of silently keeping a dead subscription alive.
+    subscription_error: Option<String>,
 }
 
 impl Session<'_> {
@@ -653,8 +658,16 @@ impl Session<'_> {
 
     async fn run_connection(&mut self, shutdown: &mut watch::Receiver<bool>) -> ConnectionEnd {
         let config = self.config;
+        self.subscription_error = None;
         let connect_timeout = Duration::from_millis(config.gateway.read_timeout_ms);
-        let connect = tokio_tungstenite::connect_async(config.ws_url.as_str());
+        let ws_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+            .max_message_size(Some(config.gateway.max_message_bytes))
+            .max_frame_size(Some(config.gateway.max_message_bytes));
+        let connect = tokio_tungstenite::connect_async_with_config(
+            config.ws_url.as_str(),
+            Some(ws_config),
+            false,
+        );
         let (mut ws, _response) = match tokio::time::timeout(connect_timeout, connect).await {
             Ok(Ok(pair)) => pair,
             Ok(Err(error)) => {
@@ -720,9 +733,23 @@ impl Session<'_> {
                             return ConnectionEnd::Failed(format!("websocket read error: {error}"));
                         }
                         Some(Ok(frame)) => match frame {
-                            Message::Text(text) => self.handle_inbound_text(text.as_str(), &mut monitor, now),
+                            Message::Text(text) => {
+                                self.handle_inbound_text(text.as_str(), &mut monitor, now);
+                                if let Some(detail) = self.subscription_error.take() {
+                                    return ConnectionEnd::Failed(format!(
+                                        "Hyperliquid error frame (subscription rejected): {detail}"
+                                    ));
+                                }
+                            }
                             Message::Binary(bytes) => match std::str::from_utf8(&bytes) {
-                                Ok(text) => self.handle_inbound_text(text, &mut monitor, now),
+                                Ok(text) => {
+                                    self.handle_inbound_text(text, &mut monitor, now);
+                                    if let Some(detail) = self.subscription_error.take() {
+                                        return ConnectionEnd::Failed(format!(
+                                            "Hyperliquid error frame (subscription rejected): {detail}"
+                                        ));
+                                    }
+                                }
                                 Err(_) => {
                                     self.stats.errors += 1;
                                     warn!(channel = "binary", "ignoring non-UTF8 binary websocket frame");
@@ -890,7 +917,12 @@ impl Session<'_> {
             }
             Ok(HyperliquidWsMessage::Error(detail)) => {
                 self.stats.errors += 1;
-                warn!(channel = "error", detail = %detail, "Hyperliquid returned an error frame; keeping the connection open");
+                warn!(
+                    channel = "error",
+                    detail = %detail,
+                    "Hyperliquid returned an error frame; reconnecting to re-subscribe"
+                );
+                self.subscription_error = Some(detail);
             }
             Ok(HyperliquidWsMessage::Unknown { channel }) => {
                 self.stats.errors += 1;

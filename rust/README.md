@@ -15,7 +15,7 @@ event-book primitives with future high-performance Rust pipelines.
 | `quant-py` | PyO3 bindings exposed as `crypto_quant_core` via maturin |
 | `quant-gateway` (P2) | Shared gateway infrastructure: validated config, bounded drop-counting event queue, integer exponential backoff, weight token bucket with 429 penalty, connection/heartbeat state machine, loopback `testkit` mock WS/HTTP servers |
 | `quant-binance` (P2) | Binance USD-M Futures **public** market data: `exchangeInfo` symbol index, REST depth snapshot + weight accounting, WS depth/trade/aggTrade/bookTicker/markPrice parsing, `U`/`u`/`pu` synchroniser with gap recovery and resnapshot, reconnect, Criterion bench |
-| `quant-hyperliquid` (P2) | Hyperliquid **public** market data: `/info` metadata, WS `l2Book` full-snapshot replacement, `trades`, `activeAssetCtx`, subscribe envelope, ping/pong heartbeat, error-channel tolerance, REST `/info` client, HIP-3 naming TODO, Criterion bench |
+| `quant-hyperliquid` (P2) | Hyperliquid **public** market data: `/info` metadata, WS `l2Book` full-snapshot replacement, `trades`, `activeAssetCtx`, subscribe envelope, ping/pong heartbeat, error-frame reconnect/resubscribe, REST `/info` client, HIP-3 naming TODO, Criterion bench |
 | `apps/market-gateway` (P2) | CLI for public market data (live or fixture replay), JSON summary to stdout, logs to stderr; static audit test proves no credentials/signing/trading endpoints |
 
 Later phases add `quant-ipc`, `quant-storage`, `quant-features`,
@@ -64,16 +64,18 @@ or account endpoints (enforced by `apps/market-gateway/tests/public_only_audit.r
 - **Hyperliquid**: `{"method":"subscribe","subscription":{"type":"l2Book","coin":"BTC"}}`;
   each `l2Book` message is a full snapshot replacement; `trades` data is an array;
   `activeAssetCtx` maps to a funding update; client ping every interval expects
-  `{"channel":"pong"}`; `error` channel messages are counted/logged, never fatal.
+  `{"channel":"pong"}`; `error` channel messages are counted and treated as a rejected
+  subscription (the connection is re-established and subscriptions are re-sent).
 - **Shared**: bounded queue with drop metrics, exponential backoff with integer
   jitter, weight token bucket with HTTP 429/418 `Retry-After` penalty, and
   heartbeat/staleness supervision that reconnects and emits `ConnectionStateEvent`.
 - **Fixtures**: real public recordings in `fixtures/p2/` (see
   `fixtures/p2/README.md`), including a mid-stream REST depth snapshot aligned
   with the recorded `depthUpdate` chain (`sync_alignment` in `binance_usdm/meta.json`).
-  Recorded in an environment where Binance `aggTrade`/`markPrice` streams
-  returned zero messages, so `trade`/`bookTicker` + REST `premiumIndex` were
-  recorded instead; see `docs/p2/TODO.md`.
+  Binance WS uses the post-2026-04-23 routed endpoints: `/public` for
+  `depth@100ms` + `bookTicker` and `/market` for `aggTrade` + `markPrice@1s`
+  (the legacy unrouted `/stream` URL only delivers the Public group); see
+  `fixtures/p2/README.md` and `docs/p2/EXCHANGE_API_VERIFICATION.md`.
 
 ```bash
 # Replay recorded fixtures through the CLI (no network)

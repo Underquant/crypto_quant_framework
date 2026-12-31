@@ -43,6 +43,13 @@ pub enum SequencePolicy {
     /// Hyperliquid L2 book: each message is a complete replacement snapshot.
     /// Deltas are rejected with [`ApplyOutcome::RequiresSnapshot`].
     HyperliquidSnapshotOnly,
+    /// P1-compatible Binance sequence rules kept for the Python bindings
+    /// (`crypto_quant_core`): forward gap on `U > last + 1` is reported as
+    /// `(expected = last + 1, received = U)`, otherwise a mismatched non-zero
+    /// `pu` is reported as `(expected = last, received = pu)`. No overlap
+    /// rejection and no snapshot first-event special case. New Rust gateways
+    /// should use [`Self::BinanceUsdm`] or [`Self::BinanceSpot`] explicitly.
+    BinanceLegacy,
 }
 
 /// Validator for exchange update-id chains (`U`/`u`/`pu` on Binance).
@@ -199,6 +206,26 @@ impl SequenceValidator {
                     } else {
                         Self::overlap_gap(symbol, next_expected, delta.first_update_id, detected_at)
                     };
+                }
+            }
+            SequencePolicy::BinanceLegacy => {
+                if delta.first_update_id > next_expected {
+                    return Self::gap_event(
+                        symbol,
+                        next_expected,
+                        delta.first_update_id,
+                        detected_at,
+                    );
+                }
+                if delta.prev_update_id != 0 && delta.prev_update_id != last {
+                    return SequenceOutcome::Gap(GapEvent {
+                        symbol: symbol.clone(),
+                        expected_sequence: last,
+                        received_sequence: delta.prev_update_id,
+                        missing_count: last.abs_diff(delta.prev_update_id),
+                        detected_at,
+                        action: GapAction::InvalidateBookAndSuspendSignals,
+                    });
                 }
             }
         }

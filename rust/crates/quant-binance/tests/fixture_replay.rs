@@ -902,3 +902,15 @@ fn depth_and_trade_timestamps_keep_four_bases_separate() {
     let (publisher, _subscriber) = bounded_event_queue(16).expect("queue");
     assert_eq!(assert_publisher_api(&publisher), 16);
 }
+
+#[test]
+fn replay_aborts_instead_of_silently_dropping_events_on_a_full_queue() {
+    let (publisher, _subscriber) = bounded_event_queue(1).expect("capacity-1 queue");
+    let error = BinanceMarketData::replay_fixture_dir(&fixture_dir(), &publisher)
+        .expect_err("bounded queue overflow must abort replay instead of returning partial data");
+    let message = error.to_string();
+    assert!(
+        message.contains("overflow") || message.contains("dropped"),
+        "unexpected replay error: {message}"
+    );
+}

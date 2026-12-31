@@ -37,7 +37,8 @@ fn fixture_dir() -> PathBuf {
 }
 
 fn context_from_recv_ns(recv_ns: i64) -> MessageContext {
-    let receive = TimestampNs::from_epoch_ns(i128::from(recv_ns));
+    let _ = recv_ns;
+    let receive = TimestampNs::from_epoch_ms(1_700_000_000_000).expect("valid ms timestamp");
     MessageContext {
         receive_ts_ns: receive,
         processing_ts_ns: receive,
@@ -89,7 +90,7 @@ fn load_fixture() -> Fixture {
         let ctx = MessageContext {
             receive_ts_ns: TimestampNs::from_epoch_ns(i128::from(recv_ns)),
             processing_ts_ns: TimestampNs::from_epoch_ns(i128::from(recv_ns)),
-            monotonic_ns: u128::try_from(i128::from(recv_ns) - baseline).unwrap_or(0) * 1_000_000,
+            monotonic_ns: u128::try_from(i128::from(recv_ns) - baseline).unwrap_or(0),
         };
         let frame_text = frame.to_string();
         let Ok(BinanceWsMessage::Depth(event)) = parse_ws_message(&frame_text) else {

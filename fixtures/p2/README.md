@@ -83,7 +83,7 @@
 | `ws_stream.jsonl` | public 与 market 两条路由 WS 连接合并（见 §1） | 2922 条原始消息，逐行 `{"recv_ts_ns","source","msg"}` |
 | `meta.json` | — | 本次元数据：`rest`、`websocket`（含 `connections`、`counts_by_source`、`sync_alignment`）、`aggTrade_markPrice_probe` |
 
-`meta.rest` 各条本次均为 `status=200`、`attempts=1`、`error=null`：`exchange_info` 1.657s / 1,225,002 B、`depth` 0.449s / 42,093 B、`premium_index` 0.114s / 231 B、`funding_rate` 0.116s / 1,261 B、`open_interest` 0.120s / 69 B。
+`meta.rest` 各条本次均为 `status=200`、`attempts=1`、`error=null`：`exchange_info` 1.657s / 1,223,002 B、`depth` 0.449s / 42,093 B、`premium_index` 0.114s / 231 B、`funding_rate` 0.116s / 1,261 B、`open_interest` 0.120s / 69 B。
 
 ### Hyperliquid（`fixtures/p2/hyperliquid/`）
 
@@ -101,7 +101,7 @@
 
 ## 4. 裁剪说明
 
-- **`rest_exchange_info.json` 全量保留、未裁剪**：原始响应 1,225,002 字节 ≤ 脚本 2 MiB 阈值，`symbols` 总数 **983**（保存 983），`meta.rest.exchange_info.trimmed = false`。脚本仅在响应超过 2 MiB 时才会裁剪为 `BTCUSDT/ETHUSDT/SOLUSDT` 并生成 `rest_exchange_info.raw_count.json`；本次未触发，目录中也不存在该文件。
+- **`rest_exchange_info.json` 全量保留、未裁剪**：原始响应 1,223,002 字节 ≤ 脚本 2 MiB 阈值，`symbols` 总数 **983**（保存 983），`meta.rest.exchange_info.trimmed = false`。脚本仅在响应超过 2 MiB 时才会裁剪为 `BTCUSDT/ETHUSDT/SOLUSDT` 并生成 `rest_exchange_info.raw_count.json`；本次未触发，目录中也不存在该文件。
 - Hyperliquid `rest_meta.json`（`universe` 235）与 `rest_meta_and_asset_ctxs.json`（`universe` 235 / `ctxs` 235）同样**全量原样保留**，未裁剪。
 - REST 响应均按服务端返回原样写入（仅格式化缩进），未改写字段值；`ws_stream.jsonl` 与 `ws_l2book_trades_ctx.jsonl` 的 `msg` 为服务端原始 JSON，未改写任何字段、未丢弃任何消息。
 
@@ -126,7 +126,7 @@
 
 | 项目 | 结果 |
 | --- | --- |
-| Binance REST `exchange_info` | 200，1,225,002 B，1.657s，983 symbols，未裁剪 |
+| Binance REST `exchange_info` | 200，1,223,002 B，1.657s，983 symbols，未裁剪 |
 | Binance REST `depth`（mid-stream） | 200，42,093 B，0.449s，bids/asks 各 1000，`lastUpdateId=12593338839746` |
 | Binance REST `premium_index` | 200，231 B，0.114s |
 | Binance REST `funding_rate` | 200，1,261 B，0.116s，10 条 |

@@ -486,7 +486,7 @@ impl BinanceMarketData {
                     MessageContext {
                         receive_ts_ns: receive,
                         processing_ts_ns: receive,
-                        monotonic_ns: u128::try_from(offset).unwrap_or(0) * 1_000_000,
+                        monotonic_ns: u128::try_from(offset).unwrap_or(0),
                     }
                 }
                 None => {
@@ -606,6 +606,15 @@ impl BinanceMarketData {
             }
         }
 
+        if stats.queue_drops > 0 {
+            // A dropped book event would leave downstream with positions that
+            // silently diverge from the recorded stream; fail the replay instead
+            // of returning partial-success counters.
+            return Err(GatewayError::Desync(format!(
+                "fixture replay event queue overflow: {} events dropped; replay aborted",
+                stats.queue_drops
+            )));
+        }
         info!(
             events = stats.events,
             snapshots = stats.snapshots,
@@ -779,11 +788,19 @@ async fn load_symbol_index(
         match rest.exchange_info().await {
             Ok(json) => return SymbolIndex::from_exchange_info(&json).map(Some),
             Err(GatewayError::RateLimited { retry_after_ms }) => {
+                let Some(backoff_delay) = backoff.next_delay() else {
+                    return Err(GatewayError::RateLimited { retry_after_ms });
+                };
+                // Respect Retry-After as a floor and still consume the retry budget
+                // so repeated 429s cannot spin in a tight loop.
+                let delay = backoff_delay.max(Duration::from_millis(retry_after_ms.max(1)));
                 warn!(
                     retry_after_ms,
+                    attempt = backoff.attempt(),
+                    delay_ms = delay.as_millis() as u64,
                     "exchangeInfo rate limited; waiting before retry"
                 );
-                if sleep_or_shutdown(Duration::from_millis(retry_after_ms.max(1)), shutdown).await {
+                if sleep_or_shutdown(delay, shutdown).await {
                     return Ok(None);
                 }
             }
@@ -886,6 +903,14 @@ fn emit_connection_state(
         }
         Err(error) => warn!(%error, ?state, "failed to build connection-state event"),
     }
+}
+
+fn websocket_config(
+    config: &quant_gateway::GatewayConfig,
+) -> tokio_tungstenite::tungstenite::protocol::WebSocketConfig {
+    tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(config.max_message_bytes))
+        .max_frame_size(Some(config.max_message_bytes))
 }
 
 fn heartbeat_tick(config: &quant_gateway::HeartbeatConfig) -> Duration {
@@ -1016,7 +1041,14 @@ async fn run_public_loop(
         let connect = tokio::select! {
             biased;
             _ = wait_for_shutdown(shutdown) => break 'connection,
-            outcome = tokio::time::timeout(connect_timeout, tokio_tungstenite::connect_async(&url)) => outcome,
+            outcome = tokio::time::timeout(
+                connect_timeout,
+                tokio_tungstenite::connect_async_with_config(
+                    &url,
+                    Some(websocket_config(&config.gateway)),
+                    false,
+                ),
+            ) => outcome,
         };
         let mut ws = match connect {
             Ok(Ok((ws, _response))) => ws,
@@ -1187,11 +1219,11 @@ impl PublicSession<'_> {
                         let now = Instant::now();
                         match message {
                             Message::Text(text) => {
-                                self.monitor.on_message(now);
+                                self.note_message(now);
                                 self.handle_text(text.as_str());
                             }
                             Message::Binary(bytes) => {
-                                self.monitor.on_message(now);
+                                self.note_message(now);
                                 match std::str::from_utf8(&bytes) {
                                     Ok(text) => self.handle_text(text),
                                     Err(_) => {
@@ -1201,13 +1233,13 @@ impl PublicSession<'_> {
                                 }
                             }
                             Message::Ping(payload) => {
-                                self.monitor.on_message(now);
+                                self.note_message(now);
                                 if let Err(error) = ws.send(Message::Pong(payload)).await {
                                     return format!("websocket pong send failed: {error}");
                                 }
                             }
                             Message::Pong(_) => {
-                                self.monitor.on_message(now);
+                                self.note_message(now);
                                 self.monitor.on_pong(now);
                             }
                             Message::Close(_) => return "websocket closed by peer".to_owned(),
@@ -1216,6 +1248,12 @@ impl PublicSession<'_> {
                     }
                 },
             }
+        }
+    }
+
+    fn note_message(&mut self, now: Instant) {
+        if let Some(recovered) = self.monitor.on_message(now) {
+            emit_connection_state(self.publisher, self.stats, recovered, None);
         }
     }
 
@@ -1540,7 +1578,14 @@ async fn run_market_loop(
         let connect = tokio::select! {
             biased;
             _ = wait_for_shutdown(shutdown) => break 'connection,
-            outcome = tokio::time::timeout(connect_timeout, tokio_tungstenite::connect_async(url)) => outcome,
+            outcome = tokio::time::timeout(
+                connect_timeout,
+                tokio_tungstenite::connect_async_with_config(
+                    url,
+                    Some(websocket_config(&config.gateway)),
+                    false,
+                ),
+            ) => outcome,
         };
         let mut ws = match connect {
             Ok(Ok((ws, _response))) => ws,
@@ -1671,11 +1716,11 @@ impl MarketSession<'_> {
                         let now = Instant::now();
                         match message {
                             Message::Text(text) => {
-                                self.monitor.on_message(now);
+                                self.note_message(now);
                                 self.handle_text(text.as_str());
                             }
                             Message::Binary(bytes) => {
-                                self.monitor.on_message(now);
+                                self.note_message(now);
                                 match std::str::from_utf8(&bytes) {
                                     Ok(text) => self.handle_text(text),
                                     Err(_) => {
@@ -1685,13 +1730,13 @@ impl MarketSession<'_> {
                                 }
                             }
                             Message::Ping(payload) => {
-                                self.monitor.on_message(now);
+                                self.note_message(now);
                                 if let Err(error) = ws.send(Message::Pong(payload)).await {
                                     return format!("websocket pong send failed: {error}");
                                 }
                             }
                             Message::Pong(_) => {
-                                self.monitor.on_message(now);
+                                self.note_message(now);
                                 self.monitor.on_pong(now);
                             }
                             Message::Close(_) => return "websocket closed by peer".to_owned(),
@@ -1700,6 +1745,12 @@ impl MarketSession<'_> {
                     }
                 },
             }
+        }
+    }
+
+    fn note_message(&mut self, now: Instant) {
+        if let Some(recovered) = self.monitor.on_message(now) {
+            emit_connection_state(self.publisher, self.stats, recovered, None);
         }
     }
 
