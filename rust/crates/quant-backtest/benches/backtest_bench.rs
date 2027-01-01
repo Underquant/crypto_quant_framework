@@ -52,6 +52,31 @@ fn spot_symbol() -> InstrumentId {
     .expect("symbol")
 }
 
+fn spot_symbol_named(base: &str, native: &str) -> InstrumentId {
+    InstrumentId::new(
+        VenueId::new("binance").expect("venue"),
+        base,
+        "USDT",
+        MarketType::Spot,
+        native,
+    )
+    .expect("symbol")
+}
+
+fn spot_contract_for(symbol: InstrumentId) -> ContractSpec {
+    ContractSpec::new(
+        symbol,
+        PrecisionSpec {
+            price: PrecisionRule::from_strs("0.01", None, None).expect("price"),
+            quantity: PrecisionRule::from_strs("0.001", None, None).expect("quantity"),
+            min_notional: None,
+        },
+        true,
+        None,
+    )
+    .expect("contract")
+}
+
 fn spot_contract() -> ContractSpec {
     ContractSpec::new(
         spot_symbol(),
@@ -156,6 +181,30 @@ fn bench_candle_noop(c: &mut Criterion) {
     group.finish();
 }
 
+fn bench_candle_noop_no_curve(c: &mut Criterion) {
+    let events = candle_events(1000);
+    let config = BacktestConfig {
+        record_equity_curve: false,
+        ..bench_config()
+    };
+    let contracts = vec![spot_contract()];
+    let mut group = c.benchmark_group("backtest_engine");
+    group.throughput(Throughput::Elements(events.len() as u64));
+    group.bench_function("candle_noop_1000_no_curve", |b| {
+        b.iter(|| {
+            let mut engine =
+                BacktestEngine::with_default_strategy(config.clone(), contracts.clone())
+                    .expect("engine");
+            for event in &events {
+                engine.process_envelope(event).expect("event");
+            }
+            let result = engine.finish().expect("finish");
+            black_box(result.final_equity);
+        });
+    });
+    group.finish();
+}
+
 fn bench_candle_market_orders(c: &mut Criterion) {
     let symbol = spot_symbol();
     let events = candle_events(1000);
@@ -216,6 +265,7 @@ fn bench_limit_touched(c: &mut Criterion) {
                 order_type: OrderType::Limit,
                 quantity: dec("0.1"),
                 price: Some(dec("95")),
+                stop_price: None,
                 time_in_force: TimeInForce::Gtc,
                 reduce_only: false,
                 pair_id: None,
@@ -308,11 +358,67 @@ fn bench_book_deltas(c: &mut Criterion) {
     group.finish();
 }
 
+fn bench_multi_symbol_candles(c: &mut Criterion) {
+    let symbols = [
+        spot_symbol_named("BTC", "BTCUSDT"),
+        spot_symbol_named("ETH", "ETHUSDT"),
+        spot_symbol_named("SOL", "SOLUSDT"),
+        spot_symbol_named("XRP", "XRPUSDT"),
+    ];
+    let contracts: Vec<ContractSpec> = symbols.iter().cloned().map(spot_contract_for).collect();
+    let mut events = Vec::with_capacity(4000);
+    let mut sequence = 0_u64;
+    for index in 0..1000_i64 {
+        for (symbol_index, symbol) in symbols.iter().enumerate() {
+            sequence += 1;
+            let price = format!("{}.00", 100 + symbol_index + (index % 40) as usize);
+            events.push(candle_event(
+                symbol,
+                sequence,
+                index * 4 + symbol_index as i64 + 1,
+                &price,
+            ));
+        }
+    }
+    let config = bench_config();
+    let mut orders = BTreeMap::new();
+    for index in (0..events.len()).step_by(250) {
+        let side = if (index / 250) % 2 == 0 {
+            OrderSide::Buy
+        } else {
+            OrderSide::Sell
+        };
+        let symbol = &symbols[index % symbols.len()];
+        orders.insert(
+            index,
+            vec![OrderRequest::market(symbol.clone(), side, dec("0.5"))],
+        );
+    }
+    let mut group = c.benchmark_group("backtest_engine");
+    group.throughput(Throughput::Elements(events.len() as u64));
+    group.bench_function("candle_multi_symbol_4000", |b| {
+        b.iter(|| {
+            let strategy = ScriptedOrderStrategy::new(orders.clone());
+            let mut engine =
+                BacktestEngine::new(config.clone(), contracts.clone(), Box::new(strategy))
+                    .expect("engine");
+            for event in &events {
+                engine.process_envelope(event).expect("event");
+            }
+            let result = engine.finish().expect("finish");
+            black_box(result.final_equity);
+        });
+    });
+    group.finish();
+}
+
 fn benchmarks(c: &mut Criterion) {
     bench_candle_noop(c);
+    bench_candle_noop_no_curve(c);
     bench_candle_market_orders(c);
     bench_limit_touched(c);
     bench_book_deltas(c);
+    bench_multi_symbol_candles(c);
 }
 
 criterion_group!(benches, benchmarks);

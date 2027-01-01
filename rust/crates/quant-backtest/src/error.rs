@@ -14,6 +14,7 @@ pub type Result<T> = std::result::Result<T, BacktestError>;
 /// engine could not meaningfully continue (invalid configuration, malformed input,
 /// non-monotonic event time, missing contract specification, or arithmetic overflow).
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum BacktestError {
     /// Invalid configuration or contract registration.
     #[error("invalid backtest config: {0}")]
@@ -48,4 +49,16 @@ pub enum BacktestError {
     /// A scenario or scripted strategy input was malformed.
     #[error("invalid backtest scenario: {0}")]
     InvalidScenario(String),
+    /// `--expect-hash` did not match the recomputed replay hash.
+    #[error("replay hash mismatch: expected {expected}, got {actual}")]
+    HashMismatch {
+        /// Hash requested by the caller.
+        expected: String,
+        /// Deterministic hash computed from the result.
+        actual: String,
+    },
+    /// Reading a recorded event stream from a `quant-storage` Parquet store failed.
+    #[cfg(feature = "storage")]
+    #[error(transparent)]
+    Storage(#[from] quant_storage::StorageError),
 }

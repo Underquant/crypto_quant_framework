@@ -1,0 +1,8 @@
+{
+  "backtest_engine/candle_noop_1000": 3.5,
+  "backtest_engine/candle_noop_1000_no_curve": 2.5,
+  "backtest_engine/candle_market_orders_1000": 4.5,
+  "backtest_engine/limit_touched_1000": 12.0,
+  "backtest_engine/book_delta_matching_1001": 5.5,
+  "backtest_engine/candle_multi_symbol_4000": 15.0
+}

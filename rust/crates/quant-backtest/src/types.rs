@@ -31,6 +31,13 @@ pub struct OrderRequest {
     /// Limit price (required for `Limit` orders, ignored for `Market`).
     #[serde(default)]
     pub price: Option<Decimal>,
+    /// Optional stop trigger price. When set, the order waits until the market
+    /// trades/reaches `stop_price` (buy stop: `high`/trade price `>= stop_price`;
+    /// sell stop: `low`/trade price `<= stop_price`) and is then executed as its
+    /// `order_type` (stop-market or stop-limit). Only GTC is supported for stop
+    /// orders; quantity steps, costs, queue position and TTL apply as usual.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_price: Option<Decimal>,
     /// Time in force (`Gtc`, `Ioc`, `Fok`).
     #[serde(default = "default_time_in_force")]
     pub time_in_force: TimeInForce,
@@ -55,6 +62,7 @@ impl OrderRequest {
             order_type: OrderType::Market,
             quantity,
             price: None,
+            stop_price: None,
             time_in_force: TimeInForce::Gtc,
             reduce_only: false,
             pair_id: None,
@@ -71,6 +79,7 @@ impl OrderRequest {
             order_type: OrderType::Limit,
             quantity,
             price: Some(price),
+            stop_price: None,
             time_in_force: TimeInForce::Gtc,
             reduce_only: false,
             pair_id: None,
@@ -82,6 +91,14 @@ impl OrderRequest {
     #[must_use]
     pub const fn with_time_in_force(mut self, time_in_force: TimeInForce) -> Self {
         self.time_in_force = time_in_force;
+        self
+    }
+
+    /// Attach a stop trigger price (stop-market for market orders, stop-limit for
+    /// limit orders).
+    #[must_use]
+    pub const fn with_stop_price(mut self, stop_price: Decimal) -> Self {
+        self.stop_price = Some(stop_price);
         self
     }
 
@@ -119,6 +136,18 @@ pub enum StrategyAction {
         symbol: InstrumentId,
         /// Desired signed absolute quantity (positive long, negative short, zero flat).
         target_quantity: Decimal,
+    },
+    /// Cancel matching working orders (including orders that have not arrived yet
+    /// and untriggered stop orders). All provided filters are ANDed; when every
+    /// filter is `None`, every working order is canceled. Non-matching filters are
+    /// a no-op (no warning, no synthetic order report).
+    Cancel {
+        /// Match an engine-assigned order id.
+        order_id: Option<u64>,
+        /// Match the client order id shown on the order report.
+        client_order_id: Option<String>,
+        /// Match all working orders for this instrument.
+        symbol: Option<InstrumentId>,
     },
 }
 
@@ -237,6 +266,8 @@ pub enum CancelReason {
     InsufficientLiquidity,
     /// Position was liquidated in margin mode; working orders were canceled.
     Liquidated,
+    /// Canceled by a [`StrategyAction::Cancel`] action.
+    StrategyCancel,
 }
 
 impl CancelReason {
@@ -249,6 +280,7 @@ impl CancelReason {
             Self::IocRemainder => "ioc_remainder",
             Self::InsufficientLiquidity => "insufficient_liquidity",
             Self::Liquidated => "liquidated",
+            Self::StrategyCancel => "strategy_cancel",
         }
     }
 }
@@ -279,6 +311,9 @@ pub struct OrderReport {
     pub rounded_quantity: Decimal,
     /// Rounded limit price (limit orders only).
     pub limit_price: Option<Decimal>,
+    /// Rounded stop trigger price (stop orders only; omitted from JSON when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_price: Option<Decimal>,
     /// Terminal status (`Filled`, `Canceled`, `Rejected`, `Expired`).
     pub status: OrderStatus,
     /// Total filled quantity.

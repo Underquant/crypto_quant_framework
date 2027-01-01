@@ -6,7 +6,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
 use quant_core::InstrumentId;
-use quant_events::{Candle, TradeTick};
+use quant_events::{Candle, EventEnvelope, TradeTick};
 
 use crate::types::{OrderRequest, StrategyAction};
 
@@ -123,6 +123,11 @@ pub struct PositionView {
     pub multiplier: Decimal,
     /// Initial margin currently allocated to this position (`0` in cash mode).
     pub margin_used: Decimal,
+    /// Estimated cross-margin liquidation price for a perpetual position in
+    /// [`crate::AccountingMode::Margin`] (using the contract's maintenance-margin
+    /// rate and the rest of the account marked at current prices); `None` for spot,
+    /// cash mode, flat positions or non-positive estimates.
+    pub liquidation_price: Option<Decimal>,
 }
 
 /// Account state visible to a strategy at decision time.
@@ -160,6 +165,20 @@ pub trait Strategy {
         market: &MarketView<'_>,
         portfolio: &PortfolioView,
     ) -> std::result::Result<Vec<StrategyAction>, String>;
+
+    /// Raw-event hook invoked once per symbol-bearing event with both the original
+    /// [`EventEnvelope`] and the derived [`MarketView`]. Defaults to [`Self::on_market`],
+    /// so existing strategies only need to implement `on_market`; strategies that feed
+    /// the P5 `quant-features` engine (or any other envelope-driven component) can
+    /// override this instead.
+    fn on_event(
+        &mut self,
+        _envelope: &EventEnvelope,
+        market: &MarketView<'_>,
+        portfolio: &PortfolioView,
+    ) -> std::result::Result<Vec<StrategyAction>, String> {
+        self.on_market(market, portfolio)
+    }
 
     /// Stable strategy name used in logs/diagnostics.
     fn name(&self) -> &str {
@@ -279,9 +298,32 @@ pub enum StrategySpec {
         #[serde(default)]
         orders: BTreeMap<String, Vec<OrderRequest>>,
     },
+    /// Feature-driven momentum/target strategy backed by `quant-features`
+    /// (available with the default `features` feature). On each completed feature
+    /// bar for the current symbol, a signal above `threshold` targets `+quantity`,
+    /// below `-threshold` targets `-quantity`, and neutral signals keep the last
+    /// target. See [`crate::feature_strategy::FeatureMomentumStrategy`].
+    #[cfg(feature = "features")]
+    FeatureMomentum {
+        /// Feature bar interval (`"100ms"` .. `"15m"`, e.g. `"1s"` or `"1m"`).
+        #[serde(default = "default_feature_interval")]
+        interval: String,
+        /// Signal extracted from each completed feature bar.
+        #[serde(default)]
+        signal: crate::feature_strategy::FeatureSignal,
+        /// Absolute signal threshold (strictly greater/less triggers a target).
+        threshold: Decimal,
+        /// Absolute target quantity when the signal triggers.
+        quantity: Decimal,
+    },
     /// Strategy that never trades.
     #[default]
     Noop,
+}
+
+#[cfg(feature = "features")]
+fn default_feature_interval() -> String {
+    "1m".to_owned()
 }
 
 impl StrategySpec {
@@ -304,6 +346,17 @@ impl StrategySpec {
                 }
                 Ok(Box::new(ScriptedOrderStrategy::new(map)))
             }
+            #[cfg(feature = "features")]
+            Self::FeatureMomentum {
+                interval,
+                signal,
+                threshold,
+                quantity,
+            } => Ok(Box::new(
+                crate::feature_strategy::FeatureMomentumStrategy::new(
+                    interval, *signal, *threshold, *quantity,
+                )?,
+            )),
             Self::Noop => Ok(Box::new(ScriptedTargetStrategy::default())),
         }
     }

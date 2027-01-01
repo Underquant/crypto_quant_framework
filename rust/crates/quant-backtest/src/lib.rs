@@ -29,28 +29,80 @@
 //!
 //! The engine is a simulation/accounting tool: it does not claim or estimate strategy
 //! profitability, and it never talks to a real venue or touches real funds.
+//!
+//! # Runnable example
+//!
+//! Replay the committed P6 golden scenario (JSON scenario + JSONL events) and check
+//! its deterministic replay hash:
+//!
+//! ```
+//! use quant_backtest::Scenario;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let scenario = Scenario::from_json_str(include_str!(
+//!     "../../../../fixtures/p6/scenario.json"
+//! ))?
+//! .with_events_jsonl_str(include_str!("../../../../fixtures/p6/events.jsonl"))?;
+//! let result = scenario.run()?;
+//! assert_eq!(result.events_processed, 5);
+//! assert_eq!(result.replay_hash, "c6370382d9acc7d3d5ec07cffec6d9b8");
+//! assert_eq!(result.metrics.num_trades, 0);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! With the default `storage` feature, events can also be loaded from the lossless
+//! raw layer of a `quant_storage` Parquet store:
+//!
+//! ```no_run
+//! # #[cfg(feature = "storage")]
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! use quant_backtest::{QueryFilter, Scenario};
+//! let scenario = Scenario::from_json_file("scenario.json")?
+//!     .with_storage_events("data/store", &QueryFilter::new().with_venue("binance"))?;
+//! let result = scenario.run()?;
+//! println!("{}", result.replay_hash);
+//! # Ok(())
+//! # }
+//! # #[cfg(not(feature = "storage"))]
+//! # fn main() {}
+//! ```
 
 #![forbid(unsafe_code)]
 
+pub mod cli;
 pub mod config;
 pub mod engine;
 pub mod error;
+#[cfg(feature = "features")]
+pub mod feature_strategy;
 pub mod hash;
 mod math;
 pub mod metrics;
 pub mod scenario;
+#[cfg(feature = "storage")]
+pub mod storage;
 pub mod strategy;
 pub mod types;
 
+#[cfg(feature = "storage")]
+pub use cli::StorageOptions;
+pub use cli::{execute, RunOptions, RunOutput};
 pub use config::{AccountingMode, BacktestConfig, FeeSchedule, RiskLimits, SlippageConfig};
 pub use engine::BacktestEngine;
 pub use error::{BacktestError, Result};
+#[cfg(feature = "features")]
+pub use feature_strategy::{FeatureMomentumStrategy, FeatureSignal};
 pub use hash::compute_replay_hash;
 pub use metrics::{compute_metrics, BacktestMetrics};
 pub use quant_orderbook::SequencePolicy;
+#[cfg(feature = "storage")]
+pub use quant_storage::QueryFilter;
 pub use scenario::{
     load_events_jsonl, parse_events_jsonl, run_scenario, run_scenario_json, Scenario,
 };
+#[cfg(feature = "storage")]
+pub use storage::load_storage_envelopes;
 pub use strategy::{
     BookView, MarketEventKind, MarketView, PortfolioView, PositionView, ScriptedOrderStrategy,
     ScriptedTargetStrategy, Strategy, StrategySpec,

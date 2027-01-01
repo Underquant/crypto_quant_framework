@@ -7,8 +7,18 @@ rust-version.workspace = true
 repository.workspace = true
 description = "P6 deterministic event-driven backtest engine: latency, queue position, partial fills, rejections, slippage, fees, funding, margin/liquidation, cross-venue alignment and reproducible replay hashing"
 
+[features]
+# The Parquet replay adapter (`quant_storage` dependency) is enabled by default;
+# `default-features = false` keeps the bare engine build lightweight (used by
+# the PyO3 extension and benchmarks).
+default = ["storage", "features"]
+storage = ["dep:quant-storage"]
+features = ["dep:quant-features"]
+
 [dependencies]
 quant-core.workspace = true
+quant-storage = { workspace = true, optional = true }
+quant-features = { workspace = true, optional = true }
 quant-events.workspace = true
 quant-orderbook.workspace = true
 rust_decimal.workspace = true
@@ -20,6 +30,7 @@ tracing.workspace = true
 [dev-dependencies]
 clap.workspace = true
 criterion.workspace = true
+tempfile.workspace = true
 
 [[bench]]
 name = "backtest_bench"

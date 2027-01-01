@@ -34,6 +34,7 @@ quant-hyperliquid = { path = "crates/quant-hyperliquid" }
 quant-ipc = { path = "crates/quant-ipc" }
 quant-storage = { path = "crates/quant-storage" }
 quant-features = { path = "crates/quant-features" }
+quant-backtest = { path = "crates/quant-backtest", default-features = false }
 
 arrow = { version = "60", default-features = false }
 chrono = { version = "0.4", features = ["serde"] }

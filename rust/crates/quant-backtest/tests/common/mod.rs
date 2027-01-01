@@ -426,6 +426,7 @@ pub fn market_with_type(
         order_type,
         quantity: dec(quantity),
         price: None,
+        stop_price: None,
         time_in_force: TimeInForce::Gtc,
         reduce_only: false,
         pair_id: None,

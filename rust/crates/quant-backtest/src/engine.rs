@@ -11,7 +11,7 @@
 //! events against the same configuration produces an identical
 //! [`crate::BacktestResult::replay_hash`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rust_decimal::Decimal;
 use tracing::{debug, info};
@@ -126,6 +126,9 @@ struct WorkingOrder {
     time_in_force: TimeInForce,
     pair_id: Option<String>,
     limit_price: Option<Decimal>,
+    /// Stop trigger price while the order is still pending trigger; cleared once
+    /// triggered (or `None` for non-stop orders).
+    stop_price: Option<Decimal>,
     remaining_qty: Decimal,
     filled_qty: Decimal,
     notional_filled: Decimal,
@@ -143,6 +146,7 @@ struct CandidateOrder {
     spec_key: String,
     rounded_qty: Decimal,
     limit_price: Option<Decimal>,
+    stop_price: Option<Decimal>,
     reference_price: Decimal,
 }
 
@@ -155,6 +159,11 @@ pub struct BacktestEngine {
     positions: BTreeMap<String, PositionState>,
     cash: Decimal,
     working: BTreeMap<u64, WorkingOrder>,
+    working_by_symbol: BTreeMap<String, BTreeSet<u64>>,
+    arrival_due: BTreeMap<u64, i128>,
+    arrival_queue: BTreeSet<(i128, u64)>,
+    expiry_due: BTreeMap<u64, i128>,
+    expiry_queue: BTreeSet<(i128, u64)>,
     orders: Vec<OrderReport>,
     order_index: BTreeMap<u64, usize>,
     next_order_id: u64,
@@ -223,6 +232,11 @@ impl BacktestEngine {
             positions: BTreeMap::new(),
             cash: initial_cash,
             working: BTreeMap::new(),
+            working_by_symbol: BTreeMap::new(),
+            arrival_due: BTreeMap::new(),
+            arrival_queue: BTreeSet::new(),
+            expiry_due: BTreeMap::new(),
+            expiry_queue: BTreeSet::new(),
             orders: Vec::new(),
             order_index: BTreeMap::new(),
             next_order_id: 1,
@@ -380,15 +394,17 @@ impl BacktestEngine {
 
         // 7. Strategy decision and order submission.
         if let (Some(k), Some(sym)) = (&key, &symbol) {
-            self.invoke_strategy(k, sym, ts_ns, event_kind)?;
+            self.invoke_strategy(envelope, k, sym, ts_ns, event_kind)?;
             // 8. Orders with zero latency arrive immediately at this timestamp.
             self.process_due(ts_ns, true)?;
             // 9. Margin check after new orders/fills.
             self.check_liquidation(ts_ns)?;
         }
 
-        // 10. Mark-to-market observation.
-        self.record_equity_point(ts_ns)?;
+        // 10. Mark-to-market observation (optional per-event equity curve).
+        if self.config.record_equity_curve {
+            self.record_equity_point(ts_ns)?;
+        }
 
         self.clock_ns = Some(ts_ns);
         self.events_processed += 1;
@@ -405,7 +421,7 @@ impl BacktestEngine {
         let final_ts = self.clock_ns.unwrap_or(0);
         let working_ids: Vec<u64> = self.working.keys().copied().collect();
         for order_id in working_ids {
-            let Some(order) = self.working.remove(&order_id) else {
+            let Some(order) = self.take_working(order_id) else {
                 continue;
             };
             if order.remaining_qty.is_zero() {
@@ -440,6 +456,13 @@ impl BacktestEngine {
                 unrealized_pnl: unrealized_pnl(position, mark)?,
                 multiplier: position.multiplier,
             });
+        }
+        if !self.config.record_equity_curve {
+            // Keep one final observation so `final_equity`/`num_bars` stay defined.
+            self.equity_curve.clear();
+            if let Some(ts_ns) = self.clock_ns {
+                self.record_equity_point(ts_ns)?;
+            }
         }
         let (final_equity, _, _) = self.account_equity()?;
         let metrics = compute_metrics(
@@ -751,29 +774,31 @@ impl BacktestEngine {
 
     fn process_due(&mut self, ts_ns: i128, exact: bool) -> Result<()> {
         loop {
-            let mut next: Option<(i128, u8, u64)> = None;
-            for (order_id, order) in &self.working {
-                let due = if order.arrived {
-                    order.expire_at_ns.map(|expire| (expire, 1_u8))
-                } else {
-                    Some((order.arrived_at_ns, 0_u8))
-                };
-                let Some((due_ns, priority)) = due else {
-                    continue;
-                };
-                let matches = if exact {
+            let matches = |due_ns: i128| {
+                if exact {
                     due_ns == ts_ns
                 } else {
                     due_ns < ts_ns
-                };
-                if !matches {
-                    continue;
                 }
-                let candidate = (due_ns, priority, *order_id);
-                if next.is_none_or(|current| candidate < current) {
-                    next = Some(candidate);
+            };
+            let arrival = self.arrival_queue.first().copied();
+            let expiry = self.expiry_queue.first().copied();
+            let next = match (arrival, expiry) {
+                (Some((a_due, a_id)), Some((e_due, e_id))) => {
+                    let a_matches = matches(a_due);
+                    let e_matches = matches(e_due);
+                    if a_matches && (!e_matches || (a_due, 0_u8, a_id) <= (e_due, 1_u8, e_id)) {
+                        Some((a_due, 0_u8, a_id))
+                    } else if e_matches {
+                        Some((e_due, 1_u8, e_id))
+                    } else {
+                        None
+                    }
                 }
-            }
+                (Some((a_due, a_id)), None) if matches(a_due) => Some((a_due, 0_u8, a_id)),
+                (None, Some((e_due, e_id))) if matches(e_due) => Some((e_due, 1_u8, e_id)),
+                _ => None,
+            };
             let Some((due_ns, priority, order_id)) = next else {
                 break;
             };
@@ -786,12 +811,51 @@ impl BacktestEngine {
         Ok(())
     }
 
+    /// Insert a working order and register its arrival/expiry timer and symbol index.
+    fn insert_working(&mut self, order: WorkingOrder) {
+        let order_id = order.order_id;
+        self.unregister_timers(order_id);
+        self.working_by_symbol
+            .entry(order.symbol.canonical())
+            .or_default()
+            .insert(order_id);
+        if !order.arrived {
+            self.arrival_due.insert(order_id, order.arrived_at_ns);
+            self.arrival_queue.insert((order.arrived_at_ns, order_id));
+        } else if let Some(expire_at_ns) = order.expire_at_ns {
+            self.expiry_due.insert(order_id, expire_at_ns);
+            self.expiry_queue.insert((expire_at_ns, order_id));
+        }
+        self.working.insert(order_id, order);
+    }
+
+    /// Remove a working order, its timer registrations and symbol index entry.
+    fn take_working(&mut self, order_id: u64) -> Option<WorkingOrder> {
+        let order = self.working.remove(&order_id)?;
+        self.unregister_timers(order_id);
+        if let Some(ids) = self.working_by_symbol.get_mut(&order.symbol.canonical()) {
+            ids.remove(&order_id);
+        }
+        Some(order)
+    }
+
+    fn unregister_timers(&mut self, order_id: u64) {
+        if let Some(due_ns) = self.arrival_due.remove(&order_id) {
+            self.arrival_queue.remove(&(due_ns, order_id));
+        }
+        if let Some(due_ns) = self.expiry_due.remove(&order_id) {
+            self.expiry_queue.remove(&(due_ns, order_id));
+        }
+    }
+
     fn process_expiry(&mut self, order_id: u64, ts_ns: i128) -> Result<()> {
-        let Some(order) = self.working.remove(&order_id) else {
+        let Some(order) = self.take_working(order_id) else {
+            // Defensive cleanup: drop any stale queue entry.
+            self.unregister_timers(order_id);
             return Ok(());
         };
         if !order.arrived || order.remaining_qty.is_zero() {
-            self.working.insert(order_id, order);
+            self.insert_working(order);
             return Ok(());
         }
         let report = self.report_mut(order_id)?;
@@ -802,10 +866,24 @@ impl BacktestEngine {
     }
 
     fn process_arrival(&mut self, order_id: u64, ts_ns: i128) -> Result<()> {
-        let Some(mut order) = self.working.remove(&order_id) else {
+        let Some(mut order) = self.take_working(order_id) else {
+            // Defensive cleanup: drop any stale queue entry.
+            self.unregister_timers(order_id);
             return Ok(());
         };
         order.arrived = true;
+        if order.stop_price.is_some() {
+            // Stop orders wait in the pending-stop state until the trigger condition
+            // is observed (candle range or trade price); no TTL runs while pending.
+            self.insert_working(order);
+            return Ok(());
+        }
+        self.execute_arrived_order(order, ts_ns)
+    }
+
+    /// Execute an arrived (or just-triggered) order at `ts_ns`.
+    fn execute_arrived_order(&mut self, mut order: WorkingOrder, ts_ns: i128) -> Result<()> {
+        let order_id = order.order_id;
         let key = order.symbol.canonical();
         let mark_price = self.mark_price_for(&key)?;
         let book_levels = self.usable_book_levels(&key);
@@ -986,13 +1064,13 @@ impl BacktestEngine {
                         let ttl_ns = i128::from(ttl_ms)
                             .checked_mul(NS_PER_MS)
                             .ok_or_else(|| BacktestError::Arithmetic("ttl ns overflow".into()))?;
-                        Some(order.arrived_at_ns.checked_add(ttl_ns).ok_or_else(|| {
+                        Some(ts_ns.checked_add(ttl_ns).ok_or_else(|| {
                             BacktestError::Arithmetic("ttl expiry overflow".into())
                         })?)
                     }
                     None => None,
                 };
-                self.working.insert(order.order_id, order);
+                self.insert_working(order);
             }
             (OrderType::Limit, TimeInForce::Fok) => {
                 // FOK orders that reach here filled in full above.
@@ -1021,15 +1099,19 @@ impl BacktestEngine {
     }
 
     fn resting_limit_ids(&self, key: &str) -> Vec<u64> {
-        self.working
+        let Some(order_ids) = self.working_by_symbol.get(key) else {
+            return Vec::new();
+        };
+        order_ids
             .iter()
-            .filter(|(_, order)| {
-                order.arrived
-                    && order.order_type == OrderType::Limit
-                    && order.remaining_qty > Decimal::ZERO
-                    && order.symbol.canonical() == key
+            .filter_map(|order_id| {
+                self.working.get(order_id).and_then(|order| {
+                    (order.arrived
+                        && order.order_type == OrderType::Limit
+                        && order.remaining_qty > Decimal::ZERO)
+                        .then_some(*order_id)
+                })
             })
-            .map(|(order_id, _)| *order_id)
             .collect()
     }
 
@@ -1045,11 +1127,11 @@ impl BacktestEngine {
         let high = candle.high.value();
         let volume = candle.volume.value();
         for order_id in self.resting_limit_ids(key) {
-            let Some(mut order) = self.working.remove(&order_id) else {
+            let Some(mut order) = self.take_working(order_id) else {
                 continue;
             };
             let Some(limit) = order.limit_price else {
-                self.working.insert(order_id, order);
+                self.insert_working(order);
                 continue;
             };
             if low <= limit && limit <= high {
@@ -1070,9 +1152,10 @@ impl BacktestEngine {
                 }
             }
             if order.remaining_qty > Decimal::ZERO {
-                self.working.insert(order_id, order);
+                self.insert_working(order);
             }
         }
+        self.trigger_stops_on_candle(key, candle, ts_ns)?;
         Ok(())
     }
 
@@ -1080,11 +1163,11 @@ impl BacktestEngine {
         let trade_price = trade.price.value();
         let trade_quantity = trade.quantity.value();
         for order_id in self.resting_limit_ids(key) {
-            let Some(mut order) = self.working.remove(&order_id) else {
+            let Some(mut order) = self.take_working(order_id) else {
                 continue;
             };
             let Some(limit) = order.limit_price else {
-                self.working.insert(order_id, order);
+                self.insert_working(order);
                 continue;
             };
             let price_matches = if order.side == OrderSide::Buy {
@@ -1109,8 +1192,63 @@ impl BacktestEngine {
                 }
             }
             if order.remaining_qty > Decimal::ZERO {
-                self.working.insert(order_id, order);
+                self.insert_working(order);
             }
+        }
+        self.trigger_stops_on_trade(key, trade, ts_ns)?;
+        Ok(())
+    }
+
+    /// Trigger pending stop orders for `key` using a candle's high/low range.
+    fn trigger_stops_on_candle(&mut self, key: &str, candle: &Candle, ts_ns: i128) -> Result<()> {
+        let low = candle.low.value();
+        let high = candle.high.value();
+        self.trigger_pending_stops(key, ts_ns, |side, stop| match side {
+            OrderSide::Buy => high >= stop,
+            OrderSide::Sell => low <= stop,
+        })
+    }
+
+    /// Trigger pending stop orders for `key` using a trade price.
+    fn trigger_stops_on_trade(&mut self, key: &str, trade: &TradeTick, ts_ns: i128) -> Result<()> {
+        let price = trade.price.value();
+        self.trigger_pending_stops(key, ts_ns, |side, stop| match side {
+            OrderSide::Buy => price >= stop,
+            OrderSide::Sell => price <= stop,
+        })
+    }
+
+    fn trigger_pending_stops<F>(&mut self, key: &str, ts_ns: i128, armed: F) -> Result<()>
+    where
+        F: Fn(OrderSide, Decimal) -> bool,
+    {
+        let triggered: Vec<u64> = self
+            .working_by_symbol
+            .get(key)
+            .map(|ids| {
+                ids.iter()
+                    .copied()
+                    .filter(|order_id| {
+                        self.working.get(order_id).is_some_and(|order| {
+                            order.arrived
+                                && order.remaining_qty > Decimal::ZERO
+                                && order.stop_price.is_some_and(|stop| armed(order.side, stop))
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        for order_id in triggered {
+            let Some(mut order) = self.take_working(order_id) else {
+                continue;
+            };
+            debug!(
+                order_id,
+                symbol = %order.symbol.canonical(),
+                "stop order triggered"
+            );
+            order.stop_price = None;
+            self.execute_arrived_order(order, ts_ns)?;
         }
         Ok(())
     }
@@ -1123,11 +1261,11 @@ impl BacktestEngine {
             return Ok(());
         }
         for order_id in self.resting_limit_ids(key) {
-            let Some(mut order) = self.working.remove(&order_id) else {
+            let Some(mut order) = self.take_working(order_id) else {
                 continue;
             };
             let Some(limit) = order.limit_price else {
-                self.working.insert(order_id, order);
+                self.insert_working(order);
                 continue;
             };
             let own_level = book_level_qty(&book, order.side, limit);
@@ -1165,7 +1303,7 @@ impl BacktestEngine {
                 }
             }
             if order.remaining_qty > Decimal::ZERO {
-                self.working.insert(order_id, order);
+                self.insert_working(order);
             }
         }
         Ok(())
@@ -1260,6 +1398,96 @@ impl BacktestEngine {
     // Risk, liquidation, portfolio
     // ------------------------------------------------------------------
 
+    /// Estimated cross-margin liquidation price for a perpetual position in
+    /// [`AccountingMode::Margin`], holding all other positions at their current mark
+    /// prices and treating spot positions as cross-margin collateral.
+    ///
+    /// Solves `equity(p) = maintenance_margin(p)` for `p`, where only this symbol's
+    /// mark moves:
+    ///
+    /// `p * (q * mult - |q| * mult * mmr) = q * mult * entry - (cash + other_unrealized + spot_value - other_maintenance)`
+    ///
+    /// Returns `None` in cash mode, for spot/flat symbols, or when the solved price
+    /// is non-positive. This is an analytical single-position estimate, not an
+    /// exchange liquidation engine (no tiered maintenance schedule or ADL; see
+    /// `docs/p6/DESIGN.md`).
+    /// Current account/position snapshot at the engine's mark prices.
+    ///
+    /// Exposes the same [`PortfolioView`] passed to strategies, which is useful for
+    /// inspecting cash, equity, margin usage and open orders between events.
+    pub fn portfolio_snapshot(&self) -> Result<PortfolioView> {
+        self.portfolio_view()
+    }
+
+    pub fn estimated_liquidation_price(&self, symbol: &InstrumentId) -> Result<Option<Decimal>> {
+        self.liquidation_price_for(&symbol.canonical())
+    }
+
+    fn liquidation_price_for(&self, key: &str) -> Result<Option<Decimal>> {
+        if self.config.accounting != AccountingMode::Margin {
+            return Ok(None);
+        }
+        let Some(position) = self.positions.get(key) else {
+            return Ok(None);
+        };
+        if position.quantity.is_zero() {
+            return Ok(None);
+        }
+        let Some(perpetual) = self
+            .contracts
+            .get(key)
+            .and_then(|spec| spec.perpetual.as_ref())
+        else {
+            return Ok(None);
+        };
+        let mut other_unrealized = Decimal::ZERO;
+        let mut other_maintenance = Decimal::ZERO;
+        let mut spot_value = Decimal::ZERO;
+        for (other_key, other) in &self.positions {
+            if other_key == key || other.quantity.is_zero() {
+                continue;
+            }
+            let mark = match self.mark_price_for(other_key)? {
+                Some(price) => price,
+                None => other.entry_price,
+            };
+            if let Some(other_perpetual) = self
+                .contracts
+                .get(other_key)
+                .and_then(|spec| spec.perpetual.as_ref())
+            {
+                other_unrealized = add(other_unrealized, unrealized_pnl(other, mark)?)?;
+                let notional = abs(mul(mul(other.quantity, mark)?, other.multiplier)?)?;
+                other_maintenance = add(
+                    other_maintenance,
+                    mul(notional, other_perpetual.maintenance_margin_rate)?,
+                )?;
+            } else {
+                let value = mul(mul(other.quantity, mark)?, other.multiplier)?;
+                spot_value = add(spot_value, value)?;
+            }
+        }
+        let quantity = position.quantity;
+        let multiplier = position.multiplier;
+        let signed_entry = mul(mul(quantity, multiplier)?, position.entry_price)?;
+        let base = sub(
+            add(add(self.cash, other_unrealized)?, spot_value)?,
+            other_maintenance,
+        )?;
+        let numerator = sub(signed_entry, base)?;
+        let signed_notional = mul(quantity, multiplier)?;
+        let maintenance_per_unit = mul(
+            mul(abs(quantity)?, multiplier)?,
+            perpetual.maintenance_margin_rate,
+        )?;
+        let denominator = sub(signed_notional, maintenance_per_unit)?;
+        if denominator.is_zero() {
+            return Ok(None);
+        }
+        let price = div(numerator, denominator)?;
+        Ok((price > Decimal::ZERO).then_some(price))
+    }
+
     fn account_equity(&self) -> Result<(Decimal, Decimal, Decimal)> {
         let margin_mode = self.config.accounting == AccountingMode::Margin;
         let mut spot_value = Decimal::ZERO;
@@ -1329,6 +1557,7 @@ impl BacktestEngine {
                 realized_pnl: position.realized_pnl,
                 multiplier: position.multiplier,
                 margin_used: position_margin,
+                liquidation_price: self.liquidation_price_for(key)?,
             });
         }
         Ok(PortfolioView {
@@ -1348,7 +1577,8 @@ impl BacktestEngine {
             return Ok(());
         }
         loop {
-            let mut perp_positions: Vec<(String, Decimal, Decimal, Decimal, Decimal)> = Vec::new();
+            let mut perp_positions: Vec<(String, Decimal, Decimal, Decimal, Decimal, Decimal)> =
+                Vec::new();
             let mut total_maintenance = Decimal::ZERO;
             for (key, position) in &self.positions {
                 if position.quantity.is_zero() {
@@ -1374,6 +1604,7 @@ impl BacktestEngine {
                     position.quantity,
                     mark,
                     position.multiplier,
+                    perpetual.maintenance_margin_rate,
                     perpetual.liquidation_fee_rate,
                 ));
             }
@@ -1384,22 +1615,50 @@ impl BacktestEngine {
             if equity >= total_maintenance {
                 break;
             }
-            for (key, quantity, mark, multiplier, liquidation_fee_rate) in perp_positions {
+            let deficit = sub(total_maintenance, equity)?;
+            let mut closed_any = false;
+            for (key, quantity, mark, multiplier, maintenance_rate, liquidation_fee_rate) in
+                perp_positions
+            {
+                let position_abs = abs(quantity)?;
+                if position_abs.is_zero() {
+                    continue;
+                }
+                // Cancel all working orders for the liquidated symbol first.
                 let working_ids: Vec<u64> = self
-                    .working
-                    .iter()
-                    .filter(|(_, order)| order.symbol.canonical() == key)
-                    .map(|(order_id, _)| *order_id)
-                    .collect();
+                    .working_by_symbol
+                    .get(&key)
+                    .map(|ids| ids.iter().copied().collect())
+                    .unwrap_or_default();
                 for order_id in working_ids {
-                    if self.working.remove(&order_id).is_some() {
+                    if self.take_working(order_id).is_some() {
                         let report = self.report_mut(order_id)?;
                         report.status = OrderStatus::Canceled;
                         report.cancel_reason = Some(CancelReason::Liquidated);
                         report.completed_at_ns = Some(ts_ns);
                     }
                 }
-                let close_quantity = abs(quantity)?;
+                // Partial liquidation: close the minimum quantity whose maintenance
+                // relief `|dq| * mark * mult * (mmr - fee_rate)` covers the deficit.
+                let relief_per_unit = mul(
+                    mul(mark, multiplier)?,
+                    sub(maintenance_rate, liquidation_fee_rate)?,
+                )?;
+                let mut close_quantity = position_abs;
+                let mut partial = false;
+                if relief_per_unit > Decimal::ZERO {
+                    let required = div(deficit, relief_per_unit)?;
+                    let rounded = match self.contracts.get(&key) {
+                        Some(spec) if spec.precision.quantity.step > Decimal::ZERO => {
+                            spec.precision.quantity.round_up(required)?
+                        }
+                        _ => required,
+                    };
+                    if rounded > Decimal::ZERO && rounded < position_abs {
+                        close_quantity = rounded;
+                        partial = true;
+                    }
+                }
                 let side = if quantity > Decimal::ZERO {
                     OrderSide::Sell
                 } else {
@@ -1409,15 +1668,29 @@ impl BacktestEngine {
                     mul(mul(close_quantity, mark)?, multiplier)?,
                     liquidation_fee_rate,
                 )?;
+                let signed_close = if quantity > Decimal::ZERO {
+                    neg(close_quantity)?
+                } else {
+                    close_quantity
+                };
                 let realized = match self.positions.get_mut(&key) {
                     Some(position) => {
-                        apply_fill_to_position(position, neg(quantity)?, mark, multiplier)?
+                        apply_fill_to_position(position, signed_close, mark, multiplier)?
                     }
                     None => continue,
                 };
                 self.cash = sub(add(self.cash, realized)?, fee)?;
                 let fill_id = self.next_fill_id;
                 self.next_fill_id += 1;
+                let reason = if partial {
+                    format!(
+                        "partial liquidation: account equity {equity} below maintenance margin {total_maintenance}; closed {close_quantity} of {position_abs}"
+                    )
+                } else {
+                    format!(
+                        "liquidation: account equity {equity} below maintenance margin {total_maintenance}"
+                    )
+                };
                 self.fills.push(Fill {
                     fill_id,
                     kind: FillKind::Liquidation,
@@ -1433,10 +1706,15 @@ impl BacktestEngine {
                     is_maker: false,
                     submitted_at_ns: None,
                     arrived_at_ns: None,
-                    reason: Some(format!(
-                        "liquidation: account equity {equity} below maintenance margin {total_maintenance}"
-                    )),
+                    reason: Some(reason),
                 });
+                closed_any = true;
+                // Recompute equity/maintenance after one liquidation action so a
+                // partial close that restores health does not liquidate other symbols.
+                break;
+            }
+            if !closed_any {
+                break;
             }
         }
         Ok(())
@@ -1460,6 +1738,7 @@ impl BacktestEngine {
 
     fn invoke_strategy(
         &mut self,
+        envelope: &EventEnvelope,
         key: &str,
         symbol: &InstrumentId,
         ts_ns: i128,
@@ -1487,7 +1766,7 @@ impl BacktestEngine {
                 funding_rate,
                 mark_price,
             };
-            self.strategy.on_market(&market_view, &portfolio)
+            self.strategy.on_event(envelope, &market_view, &portfolio)
         };
         self.strategy_invocations += 1;
         match result {
@@ -1525,6 +1804,18 @@ impl BacktestEngine {
                         OrderSide::Sell
                     };
                     requests.push(OrderRequest::market(symbol, side, abs(delta)?));
+                }
+                StrategyAction::Cancel {
+                    order_id,
+                    client_order_id,
+                    symbol,
+                } => {
+                    self.cancel_working_orders(
+                        order_id,
+                        client_order_id.as_deref(),
+                        symbol.as_ref(),
+                        ts_ns,
+                    )?;
                 }
             }
         }
@@ -1578,6 +1869,32 @@ impl BacktestEngine {
                     }
                 }
             }
+            if let Some(stop) = request.stop_price {
+                if stop <= Decimal::ZERO {
+                    self.reject_order(
+                        order_id,
+                        &request,
+                        Decimal::ZERO,
+                        None,
+                        RejectReason::InvalidOrder,
+                        "stop order requires a positive stop price".into(),
+                        ts_ns,
+                    );
+                    continue;
+                }
+                if request.time_in_force != TimeInForce::Gtc {
+                    self.reject_order(
+                        order_id,
+                        &request,
+                        Decimal::ZERO,
+                        None,
+                        RejectReason::InvalidOrder,
+                        "stop orders support GTC time-in-force only".into(),
+                        ts_ns,
+                    );
+                    continue;
+                }
+            }
             let rounded_qty = spec.precision.quantity.round_down(request.quantity)?;
             let limit_price = if request.order_type == OrderType::Limit {
                 let raw = request.price.unwrap_or_default();
@@ -1594,6 +1911,24 @@ impl BacktestEngine {
                         Some(rounded),
                         RejectReason::InvalidOrder,
                         "limit price rounds to a non-positive value".into(),
+                        ts_ns,
+                    );
+                    continue;
+                }
+                Some(rounded)
+            } else {
+                None
+            };
+            let stop_price = if let Some(raw) = request.stop_price {
+                let rounded = spec.precision.price.round_half_up(raw)?;
+                if rounded <= Decimal::ZERO {
+                    self.reject_order(
+                        order_id,
+                        &request,
+                        rounded_qty,
+                        limit_price,
+                        RejectReason::InvalidOrder,
+                        "stop price rounds to a non-positive value".into(),
                         ts_ns,
                     );
                     continue;
@@ -1663,6 +1998,7 @@ impl BacktestEngine {
                 spec_key: key,
                 rounded_qty,
                 limit_price,
+                stop_price,
                 reference_price,
             });
         }
@@ -1779,6 +2115,7 @@ impl BacktestEngine {
                 requested_quantity: candidate.request.quantity,
                 rounded_quantity: candidate.rounded_qty,
                 limit_price: candidate.limit_price,
+                stop_price: candidate.stop_price,
                 status: OrderStatus::New,
                 filled_quantity: Decimal::ZERO,
                 average_fill_price: None,
@@ -1799,6 +2136,7 @@ impl BacktestEngine {
                 time_in_force: candidate.request.time_in_force,
                 pair_id: candidate.request.pair_id.clone(),
                 limit_price: candidate.limit_price,
+                stop_price: candidate.stop_price,
                 remaining_qty: effective_qty,
                 filled_qty: Decimal::ZERO,
                 notional_filled: Decimal::ZERO,
@@ -1808,7 +2146,63 @@ impl BacktestEngine {
                 queue_ahead: Decimal::ZERO,
                 arrived: false,
             };
-            self.working.insert(candidate.order_id, working);
+            self.insert_working(working);
+        }
+        Ok(())
+    }
+
+    /// Cancel working orders matching all provided filters (all `None` cancels every
+    /// working order, including not-yet-arrived and pending-stop orders).
+    fn cancel_working_orders(
+        &mut self,
+        order_id: Option<u64>,
+        client_order_id: Option<&str>,
+        symbol: Option<&InstrumentId>,
+        ts_ns: i128,
+    ) -> Result<()> {
+        let matching: Vec<u64> = self
+            .working
+            .keys()
+            .copied()
+            .filter(|id| {
+                if order_id.is_some_and(|target| target != *id) {
+                    return false;
+                }
+                if let Some(sym) = symbol {
+                    if self
+                        .working
+                        .get(id)
+                        .is_none_or(|order| order.symbol.canonical() != sym.canonical())
+                    {
+                        return false;
+                    }
+                }
+                if let Some(cid) = client_order_id {
+                    let matches = self
+                        .order_index
+                        .get(id)
+                        .and_then(|index| self.orders.get(*index))
+                        .is_some_and(|report| report.client_order_id == cid);
+                    if !matches {
+                        return false;
+                    }
+                }
+                true
+            })
+            .collect();
+        for id in matching {
+            let Some(order) = self.take_working(id) else {
+                continue;
+            };
+            debug!(
+                order_id = id,
+                symbol = %order.symbol.canonical(),
+                "order canceled by strategy"
+            );
+            let report = self.report_mut(id)?;
+            report.status = OrderStatus::Canceled;
+            report.cancel_reason = Some(CancelReason::StrategyCancel);
+            report.completed_at_ns = Some(ts_ns);
         }
         Ok(())
     }
@@ -1927,6 +2321,7 @@ impl BacktestEngine {
             requested_quantity: request.quantity,
             rounded_quantity: rounded_qty,
             limit_price,
+            stop_price: request.stop_price,
             status: OrderStatus::Rejected,
             filled_quantity: Decimal::ZERO,
             average_fill_price: None,
@@ -1997,7 +2392,7 @@ fn validate_candle(candle: &Candle) -> Result<()> {
     Ok(())
 }
 
-fn canonical_event_ts(
+pub(crate) fn canonical_event_ts(
     payload: &MarketEvent,
     envelope_timestamps: &quant_core::EventTimestamps,
     offset_ns: i128,

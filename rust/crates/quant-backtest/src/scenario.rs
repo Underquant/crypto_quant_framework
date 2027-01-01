@@ -68,6 +68,25 @@ impl Scenario {
         Ok(self)
     }
 
+    /// Replace `events` with the raw-layer events recorded in a `quant-storage`
+    /// Parquet store, ordered by canonical event time (including this scenario's
+    /// per-venue clock offsets) and deduplicated by `event_id`.
+    ///
+    /// `filter` applies storage partition pruning (venue / market type / partition
+    /// symbol) and half-open time bounds. Events are read from the lossless raw
+    /// layer (`raw/.../envelope_json`), which requires the store to have been
+    /// written with `raw_enabled = true` (the default).
+    #[cfg(feature = "storage")]
+    pub fn with_storage_events(
+        mut self,
+        root: impl AsRef<Path>,
+        filter: &quant_storage::QueryFilter,
+    ) -> Result<Self> {
+        let offsets = |symbol: &quant_core::InstrumentId| self.config.clock_offset_ns_for(symbol);
+        self.events = crate::storage::load_storage_envelopes_with_offsets(root, filter, offsets)?;
+        Ok(self)
+    }
+
     /// Run the scenario through the engine.
     pub fn run(&self) -> Result<BacktestResult> {
         run_scenario(self)

@@ -41,7 +41,13 @@ jobs:
         run: uv run --no-sync mypy .
 
       - name: Mypy strict on new P1 files
-        run: uv run --no-sync mypy --strict stubs/crypto_quant_core.pyi scripts/generate_p1_golden_fixtures.py tests/test_rust_core_parity.py
+        run: >-
+          uv run --no-sync mypy --strict
+          stubs/crypto_quant_core.pyi
+          scripts/generate_p1_golden_fixtures.py
+          tests/test_rust_core_parity.py
+          tests/test_rust_backtest_interop.py
+          tests/test_rust_backtest_pyo3.py
 
       - name: Pytest (includes Rust/Python parity)
         run: |
@@ -58,6 +64,32 @@ jobs:
             coverage.xml
             junit.xml
           if-no-files-found: ignore
+
+  rust-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cargo fmt
+        run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+
+      # P6-TODO-17: lightweight Linux pass over quant-backtest without the storage
+      # feature (DuckDB); the full workspace + storage/features suite runs in rust-arm64.
+      - name: Cargo clippy (quant-backtest, no default features)
+        run: cargo clippy --manifest-path rust/Cargo.toml -p quant-backtest --all-targets --no-default-features -- -D warnings
+
+      - name: Cargo test (quant-backtest, no default features)
+        run: cargo test --manifest-path rust/Cargo.toml -p quant-backtest --no-default-features
+
+      - name: P6 golden scenario replay hash check
+        run: |
+          cargo run --release --manifest-path rust/Cargo.toml -p quant-backtest --no-default-features --example backtest -- \
+            --scenario fixtures/p6/scenario.json --events fixtures/p6/events.jsonl \
+            --output /tmp/p6_result.json --expect-hash c6370382d9acc7d3d5ec07cffec6d9b8
 
   rust-arm64:
     runs-on: macos-14
@@ -87,8 +119,23 @@ jobs:
       - name: Cargo test
         run: cargo test --manifest-path rust/Cargo.toml --workspace
 
+      - name: Cargo test quant-backtest (no default features)
+        run: cargo test --manifest-path rust/Cargo.toml -p quant-backtest --no-default-features
+
       - name: Cargo audit
         run: cargo audit --file rust/Cargo.lock
+
+      - name: P6 golden scenario replay hash check
+        run: |
+          cargo run --release --manifest-path rust/Cargo.toml -p quant-backtest --example backtest -- \
+            --scenario fixtures/p6/scenario.json --events fixtures/p6/events.jsonl \
+            --output /tmp/p6_result.json --expect-hash c6370382d9acc7d3d5ec07cffec6d9b8
+
+      - name: P6 backtest bench regression gate
+        run: |
+          cargo bench --manifest-path rust/Cargo.toml -p quant-backtest --bench backtest_bench -- \
+            --warm-up-time 1 --measurement-time 2
+          python3 rust/scripts/bench_gate.py
 
       - name: Python parity via PyO3 extension
         run: |

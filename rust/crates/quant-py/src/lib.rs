@@ -2438,6 +2438,58 @@ fn feature_intervals() -> Vec<&'static str> {
         .collect()
 }
 
+fn backtest_err_to_py(err: quant_backtest::BacktestError) -> PyErr {
+    use quant_backtest::BacktestError;
+    let msg = err.to_string();
+    match err {
+        BacktestError::Event(inner) => to_py_err(inner),
+        BacktestError::Arithmetic(_) => QuantArithmeticError::new_err(msg),
+        BacktestError::Json(_)
+        | BacktestError::InvalidConfig(_)
+        | BacktestError::InvalidScenario(_)
+        | BacktestError::MissingContract { .. }
+        | BacktestError::OutOfOrderTimestamp { .. } => PyValueError::new_err(msg),
+        _ => PyValueError::new_err(msg),
+    }
+}
+
+/// Run a P6 backtest scenario JSON (with optional JSONL events overriding the
+/// scenario's embedded events) and return the full result as a JSON string.
+///
+/// Decimals are serialized as exact strings (never floats) and the result includes
+/// the deterministic `replay_hash`. Errors map to `ValueError` (malformed scenario
+/// JSON, invalid configuration/scenario or out-of-order/missing-contract input),
+/// `InvalidEventError` (malformed domain event) or `QuantArithmeticError` (checked
+/// decimal overflow).
+#[pyfunction]
+#[pyo3(signature = (scenario_json, events_jsonl = None))]
+fn run_backtest_scenario_json(scenario_json: &str, events_jsonl: Option<&str>) -> PyResult<String> {
+    let mut scenario =
+        quant_backtest::Scenario::from_json_str(scenario_json).map_err(backtest_err_to_py)?;
+    if let Some(jsonl) = events_jsonl {
+        scenario = scenario
+            .with_events_jsonl_str(jsonl)
+            .map_err(backtest_err_to_py)?;
+    }
+    let result = scenario.run().map_err(backtest_err_to_py)?;
+    serde_json::to_string(&result).map_err(|err| SerializationError::new_err(err.to_string()))
+}
+
+/// Run a P6 scenario and return only its deterministic 32-hex replay hash.
+#[pyfunction]
+#[pyo3(signature = (scenario_json, events_jsonl = None))]
+fn backtest_replay_hash(scenario_json: &str, events_jsonl: Option<&str>) -> PyResult<String> {
+    let mut scenario =
+        quant_backtest::Scenario::from_json_str(scenario_json).map_err(backtest_err_to_py)?;
+    if let Some(jsonl) = events_jsonl {
+        scenario = scenario
+            .with_events_jsonl_str(jsonl)
+            .map_err(backtest_err_to_py)?;
+    }
+    let result = scenario.run().map_err(backtest_err_to_py)?;
+    Ok(result.replay_hash)
+}
+
 #[pyfunction]
 fn schema_version() -> u16 {
     SCHEMA_VERSION
@@ -2511,5 +2563,7 @@ fn crypto_quant_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyFeatureEngine>()?;
     m.add_function(wrap_pyfunction!(compute_features_batch_json, m)?)?;
     m.add_function(wrap_pyfunction!(feature_intervals, m)?)?;
+    m.add_function(wrap_pyfunction!(run_backtest_scenario_json, m)?)?;
+    m.add_function(wrap_pyfunction!(backtest_replay_hash, m)?)?;
     Ok(())
 }

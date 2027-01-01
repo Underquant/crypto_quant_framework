@@ -377,6 +377,7 @@ def _rust_example_binary() -> Path:
             str(RUST_MANIFEST),
             "-p",
             "quant-backtest",
+            "--no-default-features",
             "--example",
             "backtest",
         ],

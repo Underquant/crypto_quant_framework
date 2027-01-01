@@ -1,35 +1,35 @@
-# P6 开放式 TODO（需用户确认或被环境/阶段范围阻塞的事项）
+# P6 开放式 TODO（第二轮 P6-TODO 收口后的状态）
 
-> 本文件记录 P6「事件驱动回测」阶段**未自动执行**的事项：需要用户逐项确认、或受当前环境/阶段范围限制而无法在本轮闭环的内容，均在此登记，避免被静默忽略。
-> 已完成内容与实测记录见 `docs/RUST_MIGRATION_PLAN.md` §9.6、`docs/p6/DESIGN.md`、`docs/p6/BENCH.md`。
+> 本文件登记 P6「事件驱动回测」阶段**仍未自动执行**或仅**部分闭环**的事项：需要用户确认、或受当前环境/阶段范围限制而无法在本轮闭环的内容，均保留在此，避免被静默忽略。
+> 本轮（用户指令「完成所有todo」第二轮）已对 P6-TODO-03~18 逐条实现或给出决策并实测；完成明细、测试数、基准与 soak 数据见 `docs/RUST_MIGRATION_PLAN.md` §9.6/§9.7、`docs/p6/DESIGN.md` §11、`docs/p6/BENCH.md`。
 
-## A. 需要用户确认后才能执行（本轮按要求跳过）
+## A. 仍未执行 / 仍需用户确认
 
-| ID | 事项 | 当前状态 | 需要用户确认什么 |
+| ID | 事项 | 当前状态 | 需要确认/后续动作 |
 | --- | --- | --- | --- |
-| P6-TODO-01 | 将 P5 + P6 提交推送到远端分支 `feature/rust-quant-engine` | 本地提交（P5 `211faba`，P6 见最新提交），**未 push**；`main` 保持不动 | 是否允许推送开发分支；是否需要开 PR |
-| P6-TODO-02 | 是否合并进 `main` 或打 tag | 未执行任何合并/打标 | 合并时机与目标分支策略 |
-| P6-TODO-03 | GitHub Actions 远端实跑与 CI 接入 P6 | 仅本机 macOS 26.5.2 ARM64 验证；`.github/workflows/ci.yml` 尚未加入 `quant-backtest` 的 `cargo test -p quant-backtest`、bench、example golden 校验与 `tests/test_rust_backtest_interop.py`（后者需要 `cargo build -p quant-backtest --example backtest` 或预编译 debug example）；与 P4/P5 的 CI 接入一并待确认 | 是否推送后观察远端 CI；是否允许本轮直接修改 `ci.yml` 加入 P6 步骤（涉及 CI 配置变更，需确认） |
-| P6-TODO-04 | MSRV 声明与实测 | workspace `rust-version = "1.88"`（沿用 P4，因 arrow/parquet/duckdb）；`quant-backtest` 未新增第三方运行时依赖，但只在 `rustc 1.101.0` 实测，未在 1.88 编译器验证（承 P4-TODO-04） | 是否补 MSRV 1.88 CI job 或固定工具链 |
-| P6-TODO-05 | 大规模/长时 soak 与内存增长 | 仅测小规模场景（golden 5 事件、测试 ~10 事件、bench 1000 事件）与 43 项 Rust 测试；未测百万级事件 × 多 symbol 的耗时/内存曲线、`fills/orders/equity_curve` 向量增长与工作单扫描退化 | 是否需要本机执行更大规模压测及资源预算 |
-| P6-TODO-06 | Margin 模式业务口径确认 | 当前为简化孤立式账本：现金只受费用/资金费/已实现盈亏影响、未实现盈亏盯市、初始保证金准入（单一 `leverage`）、维持保证金按合约占位参数（`RiskParamSource::Placeholder`）触发全额强平、资金费只调整现金而不直接改保证金要求；无跨仓保证金池/分层维持保证金/强平价估算/ADL/保险基金/部分强平 | 是否按真实交易所规则（全仓/逐仓、风险限额档位、强平价与部分强平、资金费对可用保证金）细化；是否需要维护参数来自实盘档位（`VenueTier`/`Realtime`）而非占位值 |
-| P6-TODO-07 | P6 自研 vs 外部框架（§8）复核 | 本轮按 §8 结论采用自研最小事件循环（`docs/p6/DESIGN.md` §8 书面对比），未做 NautilusTrader/HftBacktest 原型集成 spike | 若团队希望以实际原型数据复核对比，确认是否允许新增第三方依赖与 spike 范围（会增大 `Cargo.lock`/构建时间，可能引入新 MSRV 约束） |
+| P6-TODO-01 | 将 P5 + P6（含本轮 P6-TODO 收口改动）推送到远端分支 `feature/rust-quant-engine` | **未 push**；本轮所有改动仍为本地工作区/本地提交；`main` 未动 | 是否允许推送开发分支、是否开 PR |
+| P6-TODO-02 | 是否合并进 `main` 或打 tag | 未执行任何合并/打标 | 合并时机与目标分支/tag 策略 |
+| P6-TODO-03（远端实跑） | `.github/workflows/ci.yml` 接入 P6 与远端实际运行 | **配置已修改**：`rust-arm64` 增加 `--no-default-features` 测试、golden `--expect-hash` 校验、6 项 bench + `bench_gate.py`；新增 `rust-linux`（ubuntu-latest：fmt + clippy/test `quant-backtest --no-default-features` + golden hash）；Python job 将 `tests/test_rust_backtest_interop.py`/`test_rust_backtest_pyo3.py` 纳入 `mypy --strict`（pytest 本身在 ubuntu 上运行）。**未推送，故远端 CI 尚未实跑** | push 后观察远端结果；若远端 macOS runner 性能与预算不符再调 `rust/scripts/bench_budget.json` |
+| P6-TODO-04 | MSRV 1.88 实测 | **quant-backtest 已实测通过**：安装 `1.88.0-aarch64-apple-darwin` 后 `cargo +1.88.0 test -p quant-backtest` 76 passed（默认 feature）；`--no-default-features` 66 passed。**workspace 全量 MSRV 仍不满足**：`cargo +1.88.0 check --workspace --all-targets` 报 `iceoryx2-pal-posix@0.11.0`/`iceoryx2-pal-print@0.11.0` 需要 rustc 1.89（P3 引入，非 P6 新增），与 workspace `rust-version = "1.88"` 声明冲突 | 需决策：把 workspace `rust-version` 提升到 1.89（同步 P4/P5 文档/CI），或选择兼容 1.88 的 iceoryx2 版本（P3-TODO 范围） |
+| P6-TODO-06（完整口径） | Margin 业务口径 | **已实现简化口径并测试**：维持保证金部分强平（deficit / relief_per_unit / 按数量步长向上取整 / 每轮单 symbol 重算）、`estimated_liquidation_price` 单仓解析预估、`PositionView.liquidation_price`、`portfolio_snapshot()`、funding 降低权益与可用保证金；`margin_rules` 2 项测试锁定 90.45 预估与 14.381 部分强平。**仍为简化孤立式账本**：无跨仓保证金池、分层维持保证金/风险限额档位、逐仓模式、ADL/保险基金；维护保证金/强平费率来自合约占位参数（`RiskParamSource::Placeholder`） | 若需与真实交易所逐档规则一致，需要业务确认口径与实盘参数来源（`VenueTier`/`Realtime`）；当前实现不宣称真实风控等价 |
+| P6-TODO-07（可选 spike） | §8 自研 vs NautilusTrader/HftBacktest 复核 | **已复核并决策维持自研**：不做第三方原型集成 spike（避免新增重型依赖/Cargo.lock 膨胀/new MSRV 约束），理由与触发重新评估条件写入 `docs/p6/DESIGN.md` §8 | 如团队坚持用原型数据复核，需确认允许新增的依赖与 spike 范围 |
+| P6-TODO-14（完整组合） | 多策略组合 / 多币种现金账户 | **已覆盖多 symbol + 单 quote 现金账本**（`candle_vs_tape` 多 symbol 共享现金测试；4-symbol bench/soak）；`pair_id` 跨所双腿与决策级组合净额检查已有测试。**未做**：多币种现金/汇率换算、期权/现货借券费、多策略实例间资金分配与组合级风控——P6 保持单策略、单 `quote_asset` | 需 P7/P9 明确组合回测口径（费用/融资/风控/资金分配）后再扩展 |
 
-## B. 环境 / 阶段范围导致未完成
+## B. 原 B 类条目收口状态（已实现/已决策/仍有限制的残余）
 
-| ID | 事项 | 原因 / 证据 | 后续动作 |
+| ID | 事项 | 本轮结果 | 残余/限制 |
 | --- | --- | --- | --- |
-| P6-TODO-08 | Parquet / `quant-storage` 历史数据读入 | 引擎当前输入为 `Scenario` JSON（内嵌事件）或 `events.jsonl`（逐行 `EventEnvelope`）；未实现从 `quant-storage` Parquet 表（candles/trades/funding/...）读取并转换为事件流/场景的回放 CLI 或 Rust 加载器；Python 侧 `backtest/data_replay.py` 仅用于旧基线 | 增加 `quant-storage` → `EventEnvelope` 回放适配/CLI（按 hive 分区与时间窗口读取、复用 P4 事件 schema 与去重 `event_id`），并将 `fixtures/p4` 数据接入回归测试 |
-| P6-TODO-09 | 真实策略与特征引擎接入 | 只用内置 `scripted_targets`/`scripted_orders`/`noop` 验证；未实现 `quant-features` 输出驱动策略，也未将 Python `strategy/` 具体策略移植到 Rust 或做真实策略对照；未与 P7 的策略 trait 对齐 | P7 定义统一 `Strategy` trait 后，把 `quant-features` 特征/信号作为 `MarketView` 扩展或独立特征输入接入；补真实策略对照与成本敏感性分析（仍不宣称盈利能力） |
-| P6-TODO-10 | 历史 L2 盘口/逐笔深度回放 | 盘口撮合、队列位置、trade print 触发、盘口 gap 失效均已实现并有单测，但仓库尚无历史 L2 深度数据集与回放管线；当前盘口测试用合成 snapshot/delta；candle 触碰模型默认开启（`allow_candle_range_fills=true`） | 录制/导入 L2 快照与增量历史，比较 candle-range 模型与 tape-only（`allow_candle_range_fills=false`）结果差异；补真实深度下 market walk/队列位置敏感度报告 |
-| P6-TODO-11 | 撮合模型细化 | 单计数器 `queue_ahead`；K 线路径未知（触及即按 `[low, high]` 与成交量近似）；无隐藏单/冰山单、无止损/条件单/冰山/TWAP 子单、无交易所级撮合优先级/自成交预防；盘口 walk 吃全部档位但策略视图仅 25 档；无市场冲击/滑点与下单量相关模型 | 按 P7 需要增加条件单、队列概率/成交概率模型、盘口重建快照恢复与冲击模型；保持 `allow_candle_range_fills` 双模式可对比 |
-| P6-TODO-12 | 性能优化与 bench 回归门禁 | 4 项 bench 显示 noop ≈1.10 µs/事件、限价触碰 ≈5.36 µs/事件（每事件扫描全部工作单 `resting_limit_ids` O(working)）、盘口 ≈1.91 µs/事件；每事件都记录权益点；bench 未纳入 CI、无阈值告警；未测多 symbol/百万事件 | 工作单按 symbol/价格索引、可选关闭逐事件权益点、批量/流式输出；在稳定 runner 上设 bench 阈值与多 symbol bench |
-| P6-TODO-13 | 指标比率末位与 Python 差异统一 | `total_return_pct`/`max_drawdown_pct`/`profit_factor` 因 `rust_decimal` 与 Python 28 位 Decimal 除法舍入不同，末 1–4 位可能不同（相对 ≤1e-25）；`sharpe_ratio` 因 Python 先 Decimal 除后转 float、Rust 先转 f64 再除，差数个 float ulp（相对 ≤1e-12）；测试已用 1e-20/1e-9 容差并在 DESIGN/BENCH 声明 | 如需要逐位一致，评估在指标除法处按 Python `decimal` 舍入模式实现固定 28 位舍入（或统一固定 scale/rounding），并同步更新容差断言与文档；当前不影响经济语义 |
-| P6-TODO-14 | 多策略/组合与多资产现金账户 | 单策略实例、单 `quote_asset` 现金账户、线性永续+现货模型；无多币种现金/汇率、无期权、无现货保证金/借券费、无多策略资金分配与组合级风控（仅决策级单组合净额检查） | 若 P7/P9 需要组合回测/资金分配，扩展账户模型与策略组合调度；需先确定口径（费用/融资/风控） |
-| P6-TODO-15 | PyO3 绑定与 Python 研究侧便捷入口 | P6 未新增 `quant-py` 绑定：Python 侧目前通过 subprocess 调 Rust example（`tests/test_rust_backtest_interop.py`）或直接使用旧 `backtest/engine.py`；无 `PyBacktestEngine`/scenario 构造器/结果对象直传 | 如需 Python 研究层直接调 Rust 引擎，增加 `quant-py` 暴露（JSON 输入/输出或对象直传、Decimal 精确字符串、错误映射）并同步存根与测试 |
-| P6-TODO-16 | 错误/边界覆盖补强 | 现有 43 项覆盖主路径与多数错误（MissingContract、乱序、非法 K 线、坏 schema、坏 JSONL 行号、非法配置、盘口 gap、margin 不足、FOK 不足、强平等）；未专门覆盖：funding 单步 >100,000 边界触发 `Arithmetic`、极端 Decimal 溢出/`checked_*` 失败、超长事件流/超大数值、`--expect-hash` 不匹配退出码的 Rust 集成测试（example 层） | 补针对上述错误路径的单元/集成测试与 CLI 退出码测试；对 `MAX_FUNDING_BOUNDARIES_PER_STEP` 等常量给边界测试 |
-| P6-TODO-17 | Linux / Windows 跨平台验证 | 仅在 macOS 26.5.2 ARM64 实跑；`quant-backtest` 纯 Rust、无平台相关代码（`#![forbid(unsafe_code)]`），但未在 Linux/Windows 实跑测试与 bench | 在 Linux runner 跑 `cargo test -p quant-backtest` 与 `tests/test_rust_backtest_interop.py`（与 P4/P5-TODO 合并处理） |
-| P6-TODO-18 | 文档 rustdoc 示例/API 稳定性 | crate README、`docs/p6/*`、crate 级 rustdoc 已写；README 中 Rust 用法片段为示意（非 doctest，未编译），无独立 rustdoc 示例测试；公开 API 仍为 0.1.0 未承诺稳定 | 后续补可编译 doctest 与 semver 策略；如 API 变化同步 `tests/` 与 README 示例 |
+| P6-TODO-08 | Parquet / `quant-storage` 历史数据读入 | **已完成**：`src/storage.rs`（`load_storage_envelopes`/`load_storage_envelopes_with_offsets`，只读 `ParquetStore::open(...with_dedup(false))`、`read_raw_envelopes(&QueryFilter)`、按 `event_id` 去重、按 canonical ts 稳定排序、root 校验）、`Scenario::with_storage_events`、example/二进制 `--storage-root/--venue/--symbol/--start-ns/--end-ns`、`storage_replay` 5 项测试（反序写 store→加载重放复现 golden hash；P4 已提交 `fixtures/p4/parquet_sample` 读入 13 事件/过滤；CLI 二进制复现 golden hash） | 仅读 raw 层（P4 raw 保留全部 `EventEnvelope`）；标准化表/时间窗口跨分区下推仍由 `quant-storage` 既有过滤能力决定 |
+| P6-TODO-09 | 真实策略与 `quant-features` 接入 | **已完成特征策略主路径**：`Strategy::on_event` 原始事件钩子；`src/feature_strategy.rs::FeatureMomentumStrategy`（`FeatureEngine` + 5 种 `FeatureSignal` + 阈值 `Target` + 仅目标变化下单）；`StrategySpec::FeatureMomentum`（`kind:"feature_momentum"`）；`feature_strategy` 3 项测试（成交/仓位/现金、成本敏感性、非法参数）；启用 `features` feature（默认开） | 仅提供特征驱动示例策略，未逐个移植 Python `strategy/` 具体策略，也未做真实策略收益对照（不宣称盈利能力）；与 P7 统一策略 trait 对齐待 P7 |
+| P6-TODO-10 | 历史 L2 与 tape-vs-candle 对比 | **部分完成**：`candle_vs_tape` 测试对比 `allow_candle_range_fills=true/false`（同限价单 candle 触碰即成交 vs tape-only 等 trade print）；`storage_replay` 用 P4 样例回放；盘口/队列/trade print/gap 测试沿用 | 仓库仍无历史真实 L2 深度数据集与录制管线；未做真实深度下 market walk 冲击/队列位置敏感度报告 |
+| P6-TODO-11 | 撮合模型细化 | **部分完成**：条件单 stop-market/stop-limit（`OrderRequest.stop_price`，GTC-only，half-up 取整，到达后待触发、K 线 high/low 或 trade 价触发、触发前不耗 TTL、触发后 TTL 从触发起算、未触达 backtest_end 撤销）；策略撤单 `StrategyAction::Cancel`（order_id/client_order_id/symbol AND、全 None 撤全部、同决策先撤后下、含未到达与待触发单）；`CancelReason::StrategyCancel`；`OrderReport.stop_price`（None 省略保持 golden JSON）；`matching_orders` 9 项测试 | 仍无冰山单/隐藏单/TWAP 子单、自成交预防、post-only、交易所级撮合优先级、盘口冲击/滑点随下单量模型；`queue_ahead` 仍为单计数器 |
+| P6-TODO-12 | 性能优化与 bench 回归门禁 | **已完成本轮目标**：`working_by_symbol` 索引 + 到达/TTL 有序队列（`process_due` O(log n)）、`record_equity_curve` 开关（no-curve 降事件循环约 24%）、6 项 Criterion（新增 no-curve 与 4-symbol 4000 事件）、`rust/scripts/bench_gate.py` + `bench_budget.json`（2–3× 基线预算，已接入 CI）；实测见 `docs/p6/BENCH.md`（全部 OK） | 限价触碰场景相对首轮约 +10%（≈5.93 ms vs 5.36 ms，索引/定时器登记开销，连续测量波动 ±；仍在预算内）；数千并发挂单/价格优先队列索引未做 |
+| P6-TODO-13 | 指标比率末位与 Python 差异 | **已决策**：保留 `rust_decimal` 原生除法（不强制模拟 Python 28 位有效数字舍入）；对照测试容差 1e-20（比率）/1e-9（Sharpe）与原因在 `docs/p6/DESIGN.md` §5.1/§6.2 与测试 docstring 声明；现金/费用/逐笔 PnL/仓位/权益精确相等 | 若未来要求逐位一致需另立需求实现 Python 舍入语义并同步改测试/文档 |
+| P6-TODO-14 | 多策略/多资产 | 见 A 类 P6-TODO-14（多 symbol 已支持并测；多币种/多策略组合待口径） | 同 A |
+| P6-TODO-15 | PyO3 绑定 | **已完成**：`quant-py` 新增 `run_backtest_scenario_json(scenario_json, events_jsonl=None)` 与 `backtest_replay_hash(...)`、`backtest_err_to_py`（Event→既有映射；Arithmetic→`QuantArithmeticError`；Json/InvalidConfig/InvalidScenario/MissingContract/OutOfOrderTimestamp 等→`ValueError`）；`stubs/crypto_quant_core.pyi` 同步；`quant-py` 以 `default-features=false` 引用 `quant-backtest`（扩展不链接 DuckDB/storage）；maturin 重建成功；`tests/test_rust_backtest_pyo3.py` 6 passed；ruff/mypy --strict 通过 | 仅字符串 JSON 往返（无对象直传/GIL 优化）——与 P5 PyO3 风格一致，登记为可选后续 |
+| P6-TODO-16 | 错误边界覆盖 | **已完成**：`BacktestError::HashMismatch`（显示 `replay hash mismatch: expected ..., got ...`，CLI/二进制非零退出）；`runtime_options` 3 项（funding 单步 >100,000 边界返回 `Arithmetic` 而非循环；`Decimal::MAX` 溢出返回 `Arithmetic`；`record_equity_curve=false` 行为）；`cli_exit_code` 4 项（hash 不匹配退出码/stderr、缺失 scenario、未知参数、无 `--output` 输出 JSON） | 极端超长事件流/超大数值的 fuzz/属性测试未做 |
+| P6-TODO-17 | Linux / Windows 验证 | **CI 配置已覆盖 Linux 轻量路径**：新增 `rust-linux`（ubuntu-latest：fmt + `quant-backtest` clippy/test `--no-default-features` + golden hash）；Python job（ubuntu-latest）运行含 `test_rust_backtest_interop.py`/`test_rust_backtest_pyo3.py` 的全量 pytest；`quant-backtest` 无平台相关代码、`#![forbid(unsafe_code)]` | 本机仍仅 macOS ARM64 实跑，**远端 CI 未推送实跑**；Windows 未配置/未验证 |
+| P6-TODO-18 | rustdoc 示例/API 稳定性 | **已完成示例测试**：crate 级 2 个 doctest（golden 实跑断言 hash `c6370382d9acc7d3d5ec07cffec6d9b8` + storage `no_run` 且 feature 关时 `cfg` 跳过），默认与 `--no-default-features` 下 `cargo test --doc` 均 2 passed；README/文档同步更新 | 公开 API 仍为 0.1.0 未承诺 semver 稳定；后续 API 变更需同步 tests/README |
 
 ## C. 前序阶段遗留（仍然有效）
 
@@ -37,17 +37,17 @@
 | --- | --- | --- |
 | P5-TODO-01/02、P4-TODO-01/02 | 推送 P4/P5 提交、合并 `main`/打 tag | 仍有效；P6-TODO-01/02 已合并登记推送与合并确认 |
 | P5-TODO-03、P4-TODO-03 | CI 接入 P4/P5 新 crate、DuckDB 构建与 PyO3/maturin 步骤 | 仍有效；P6 的 CI 接入见 P6-TODO-03 |
-| P4-TODO-04、P5-TODO-04 | MSRV 1.88 实测 | 仍有效；见 P6-TODO-04 |
-| P4-TODO-05/06、P5-TODO-05 | 长时 soak、compaction/retention | 仍有效；P6 的大规模回测 soak 见 P6-TODO-05 |
-| P4-TODO-07、P5-TODO-12 | 适配器产出 OI/清算/metadata | 仍有效；P6 已消费 `LiquidationEvent` 更新 mark，但无历史 OI/liquidation 回放数据（见 P6-TODO-08/10） |
+| P4-TODO-04、P5-TODO-04 | MSRV 1.88 实测 | 部分解决：`quant-backtest` 在 1.88 实测通过；但 workspace 中 `iceoryx2-pal-posix`/`iceoryx2-pal-print` 0.11 要求 rustc 1.89，需统一 `rust-version` 或降级 iceoryx2（见 P6-TODO-04） |
+| P4-TODO-05/06、P5-TODO-05 | 长时 soak、compaction/retention | 仍有效；P6 回测 soak 已在本轮执行（见 BENCH §5），但 P4 存储层/P5 特征长时 soak 未做 |
+| P4-TODO-07、P5-TODO-12 | 适配器产出 OI/清算/metadata | 仍有效；P6 已消费 `LiquidationEvent` 更新 mark，历史 L2/OI/liquidation 数据回放仍缺真实数据集（见 P6-TODO-10） |
 | P4-TODO-08/09/10/11/13/14 | raw 层保存原始帧、schema evolution 高级形态、DuckDB 依赖合规/`cargo-deny`、多写者并发、从 raw 重建/compaction CLI、与 Python 旧 Parquet 布局统一 | 仍有效（P6 不改存储层） |
-| P5-TODO-06/07/08/09/10/11/13/14/15/16 | 特征落盘与 `quant-storage` 集成、乱序/水位线、多 symbol 调度扩展、跨所 lag/对齐限制、波动/斜率/失衡口径、funding/OI 口径、特征输出到存储/IPC、Python 绑定直传/GIL、未消费事件、特征性能优化与 bench 回归 | 仍有效（P6 未改 `quant-features`；P6 的跨所双腿延迟/`pair_id` 已用于回测场景，但未与 P5 跨所特征联动） |
-| P5-TODO-17/18、P4-TODO-12 | Linux/Windows 验证 | 仍有效；见 P6-TODO-17 |
+| P5-TODO-06/07/08/09/10/11/13/14/15/16 | 特征落盘与 `quant-storage` 集成、乱序/水位线、多 symbol 调度扩展、跨所 lag/对齐限制、波动/斜率/失衡口径、funding/OI 口径、特征输出到存储/IPC、Python 绑定直传/GIL、未消费事件、特征性能优化与 bench 回归 | 仍有效（P6 未改 `quant-features`；P6 的 `feature_momentum` 已实际消费特征引擎，但未与 P5 跨所特征/落盘联动） |
+| P5-TODO-17/18、P4-TODO-12 | Linux/Windows 验证 | 仍有效；见 P6-TODO-17（CI 配置已加 Linux 轻量 job，Windows 未做） |
 | P3-TODO-07/08/09/10/11/12/13/14 | iceoryx2 崩溃恢复、Linux、SHM 对端关闭检测、UDS 重连、tokio 异步适配、SignalGate 跨所联动、大快照 codec/UDS 延迟优化 | 仍有效（P6 未改 transport） |
 | P2-TODO-05/12/13/14 | 真实行情长时 soak、Hyperliquid coin 规范化、多 symbol 快照串行/重连退出码、`quant-gateway` bench/tests/tracing | 仍有效（P6 未改网关/适配器） |
 
 ## D. 验证方式
 
 - 每次改动 `quant-backtest` 的引擎/配置/指标/哈希或 `fixtures/p6` 后，检查本文件与 `docs/p6/DESIGN.md`、`docs/p6/BENCH.md` 是否需要更新；A 类条目须经用户确认后再执行。
-- 本文件不作为跳过测试的借口：P6 的确定性（分块/重复回放哈希一致）、无 look-ahead（前缀一致）、盘口/队列/部分成交/拒单/延迟/TTL/IOC/FOK/reduce-only/精度/风控/funding/保证金强平/跨所双腿、golden fixture 与 Python 基线对照（4 项）均真实运行并通过，见 `docs/RUST_MIGRATION_PLAN.md` §9.6。
-- 建议每次改动前先跑 `cargo test --manifest-path rust/Cargo.toml -p quant-backtest` 与 `uv run --no-sync pytest tests/test_rust_backtest_interop.py -q`；改动热路径后复跑 `cargo bench --manifest-path rust/Cargo.toml -p quant-backtest --bench backtest_bench -- --warm-up-time 1 --measurement-time 2` 对比 `docs/p6/BENCH.md` 量级；改动 fixture 后需同步更新 `fixtures/p6/golden_result.json` 与 `tests/fixture_golden.rs` 中的期望 hash 与手算断言。
+- 本文件不作为跳过测试的借口：P6 的确定性（分块/重复/storage 回放哈希一致）、无 look-ahead（前缀一致）、盘口/队列/部分成交/拒单/延迟/TTL/IOC/FOK/reduce-only/精度/风控/funding/保证金部分强平/预估强平价/条件单/策略撤单/跨所双腿/特征策略/golden fixture/Python 基线对照/PyO3 入口均真实运行并通过，见 `docs/RUST_MIGRATION_PLAN.md` §9.6/§9.7。
+- 建议每次改动前先跑 `cargo test --manifest-path rust/Cargo.toml -p quant-backtest`（及 `--no-default-features`）与 `uv run --no-sync pytest tests/test_rust_backtest_interop.py tests/test_rust_backtest_pyo3.py -q`；改动热路径后复跑 `cargo bench --manifest-path rust/Cargo.toml -p quant-backtest --bench backtest_bench -- --warm-up-time 1 --measurement-time 2 && python3 rust/scripts/bench_gate.py` 对比 `docs/p6/BENCH.md` 量级与预算；改动 fixture 后需同步更新 `fixtures/p6/golden_result.json` 与 `tests/fixture_golden.rs` 中的期望 hash 与手算断言。

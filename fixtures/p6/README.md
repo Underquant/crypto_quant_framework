@@ -76,7 +76,23 @@ cargo run --release -p quant-backtest --example backtest -- \
 ```
 
 The embedded `events` array in `scenario.json` is also equivalent; omitting
-`--events` replays it directly. Rust tests in
+`--events` replays it directly. The `storage_replay` test writes these same 5 events
+into a temporary `quant-storage` raw-layer store in reverse order and asserts that
+loading through `--storage-root` (dedup + canonical sort) reproduces the golden hash
+`c6370382d9acc7d3d5ec07cffec6d9b8`.
+
+The committed P4 Parquet sample (`fixtures/p4/parquet_sample`) is a separate
+multi-venue historical sample, not this 5-event golden set; it exercises the loader
+on a real committed store. Filtering to `binance` / `BTC-USDT` replays 11 events and
+produces hash `eccf971960793ffce22fa108ee75ece8` (with one sequence-gap warning):
+
+```bash
+cargo run --release -p quant-backtest --example backtest -- \
+  --scenario fixtures/p6/scenario.json \
+  --storage-root fixtures/p4/parquet_sample \
+  --venue binance --symbol BTC-USDT \
+  --expect-hash eccf971960793ffce22fa108ee75ece8
+``` Rust tests in
 `rust/crates/quant-backtest/tests/fixture_golden.rs` assert golden equality and the
 hand-computed economics; `tests/test_rust_backtest_interop.py` compares the Python
 `backtest/` baseline against the Rust example on separately constructed,

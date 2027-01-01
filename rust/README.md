@@ -250,28 +250,41 @@ comparison; `docs/p6/BENCH.md` for measurements; `docs/p6/TODO.md` for open item
 
 - **Engine**: `BacktestEngine::new(config, contracts, Box<dyn Strategy>)`,
   `with_default_strategy`, `process_event` / `process_envelope` (zero-copy) /
-  `process_events`, `run(self, events)`, `finish()`. Events must be non-decreasing
-  in canonical time (`OutOfOrderTimestamp` otherwise); every strategy error becomes
-  a warning, every order request ends with a terminal `OrderReport` (path
-  `examples/backtest.rs` + `Scenario` JSON / `events.jsonl` loading in `scenario.rs`).
+  `process_events`, `run(self, events)`, `finish()`, `portfolio_snapshot()`,
+  `estimated_liquidation_price(&symbol)`. Events must be non-decreasing in canonical
+  time (`OutOfOrderTimestamp` otherwise); every strategy error becomes a warning,
+  every order request ends with a terminal `OrderReport`; `Strategy::on_event` gives
+  raw-envelope access (defaulting to `on_market`).
 - **Execution**: market orders walk a usable L2 book or fall back to
   `fallback_slippage_bps`; limit orders cross the book when marketable, otherwise
   rest with a `queue_ahead` position consumed by candle-range touches, trade prints
-  and book snapshot/delta updates; supports partial fills, GTC/IOC/FOK, reduce-only,
-  TTL expiry, precision/min-notional, `trading_halted` / `daily_loss_limit` /
-  `max_orders_per_decision` / `max_order_notional` / `max_total_notional`.
+  and book snapshot/delta updates; supports partial fills, GTC/IOC/FOK, stop-market /
+  stop-limit conditional orders (`OrderRequest.stop_price`, GTC, triggered by candle
+  high/low or trade price), `StrategyAction::Cancel` (`strategy_cancel`), reduce-only,
+  TTL expiry (from trigger for stops), precision/min-notional, `trading_halted` /
+  `daily_loss_limit` / `max_orders_per_decision` / `max_order_notional` /
+  `max_total_notional`.
 - **Costs/accounting**: maker/taker fees, contract multiplier, weighted-average
   position ledger, UTC-aligned funding boundaries (`interval_hours`, rate history or
   `assumed_funding_rate`, `funding_rate_cap`), Cash ledger matching the Python
   `backtest.engine` baseline; optional Margin ledger (leverage admission,
-  mark-to-market equity, maintenance-margin liquidation with liquidation fee).
+  mark-to-market equity, partial/full maintenance-margin liquidation with liquidation
+  fee and analytic liquidation-price estimate, funding reduces available margin).
+- **Data & strategy integrations**: `Scenario::with_storage_events` /
+  `load_storage_envelopes` replay the `quant-storage` raw Parquet layer (with
+  `QueryFilter`, `event_id` dedup and canonical-time sort); `FeatureMomentumStrategy`
+  + `StrategySpec::FeatureMomentum` (feature `features`) drives orders from
+  `quant-features` bars; `quant-py` exposes `run_backtest_scenario_json` and
+  `backtest_replay_hash` to Python.
 - **Cross-venue**: per-venue latency + clock offsets and `pair_id` links for
   two-legged scenarios with independent leg delays.
 - **Metrics & replay hash**: Python-compatible `total_return_pct`,
   `max_drawdown_pct`, `sharpe_ratio`, `win_rate_pct`, `profit_factor`,
   `num_trades`, `num_bars` plus exact PnL/fee/funding/activity attribution; 128-bit
-  FNV-1a `replay_hash` (domain `quant-backtest-v1`) is identical across chunked and
-  repeated replays.
+  FNV-1a `replay_hash` (domain `quant-backtest-v1`) is identical across chunked,
+  repeated and storage-loaded replays; `--expect-hash` mismatch returns
+  `HashMismatch` and a non-zero exit code; `record_equity_curve=false` skips
+  per-event equity points (~24% faster event loop).
 
 ```bash
 # CLI example over the committed P6 golden fixture (5 events; hash checked)
@@ -279,12 +292,23 @@ cargo run --release --manifest-path rust/Cargo.toml -p quant-backtest --example 
   --scenario fixtures/p6/scenario.json --events fixtures/p6/events.jsonl \
   --output /tmp/p6_result.json --expect-hash c6370382d9acc7d3d5ec07cffec6d9b8
 
-# Rust tests (43) and Criterion bench (4 items)
-cargo test --manifest-path rust/Cargo.toml -p quant-backtest
-cargo bench --manifest-path rust/Cargo.toml -p quant-backtest --bench backtest_bench -- --warm-up-time 1 --measurement-time 2
+# Storage replay via the dedicated binary (P4 committed multi-venue sample; see
+# fixtures/p6/README.md for the golden-event temp-store reproduction path)
+cargo run --release --manifest-path rust/Cargo.toml -p quant-backtest --bin quant-backtest -- \
+  --scenario fixtures/p6/scenario.json --storage-root fixtures/p4/parquet_sample \
+  --venue binance --symbol BTC-USDT \
+  --expect-hash eccf971960793ffce22fa108ee75ece8
 
-# Python baseline comparison (builds the debug example if needed)
-uv run --no-sync pytest tests/test_rust_backtest_interop.py -q
+# Rust tests (quant-backtest 76; workspace 414), soak, 6-item Criterion bench + gate
+cargo test --manifest-path rust/Cargo.toml -p quant-backtest
+cargo test --manifest-path rust/Cargo.toml -p quant-backtest --no-default-features
+cargo build --release --manifest-path rust/Cargo.toml -p quant-backtest --no-default-features --example soak
+rust/target/release/examples/soak --events 500000 --symbols 1 --orders-every 250 --no-curve
+cargo bench --manifest-path rust/Cargo.toml -p quant-backtest --bench backtest_bench -- --warm-up-time 1 --measurement-time 2
+python3 rust/scripts/bench_gate.py
+
+# Python baseline comparison (4) + PyO3 bindings (6)
+uv run --no-sync pytest tests/test_rust_backtest_interop.py tests/test_rust_backtest_pyo3.py -q
 ```
 
 ## Build and test

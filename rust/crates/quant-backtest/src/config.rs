@@ -166,6 +166,13 @@ pub struct BacktestConfig {
     pub sequence_policy: SequencePolicy,
     /// Per-symbol order-book sequence policy overrides keyed by canonical symbol.
     pub symbol_sequence_policies: BTreeMap<String, SequencePolicy>,
+    /// Record one equity-curve point per processed event (default `true`). When
+    /// `false`, only a single final point is recorded at [`crate::engine::BacktestEngine::finish`],
+    /// which avoids per-event mark-to-market work and curve allocation for
+    /// high-volume data replays; curve-dependent metrics then degenerate
+    /// (`num_bars = 1`, `total_return_pct = 0`, `sharpe_ratio = None`) while cash,
+    /// fills, orders and final equity remain exact.
+    pub record_equity_curve: bool,
 }
 
 impl Default for BacktestConfig {
@@ -191,6 +198,7 @@ impl Default for BacktestConfig {
             risk_free_rate_per_bar: Decimal::ZERO,
             sequence_policy: SequencePolicy::default(),
             symbol_sequence_policies: BTreeMap::new(),
+            record_equity_curve: true,
         }
     }
 }

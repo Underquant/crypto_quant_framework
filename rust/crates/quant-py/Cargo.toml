@@ -19,6 +19,7 @@ quant-core.workspace = true
 quant-events.workspace = true
 quant-orderbook.workspace = true
 quant-features.workspace = true
+quant-backtest.workspace = true
 pyo3 = { workspace = true, features = ["extension-module"] }
 rust_decimal.workspace = true
 serde_json.workspace = true
